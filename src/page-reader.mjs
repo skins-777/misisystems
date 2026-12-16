@@ -29,6 +29,38 @@ function readMorePhrase(text){
   return /^(?:read more|keep reading|continue reading|next part|keep going|go on)$/.test(text);
 }
 
+const ordinals='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ');
+
+function controlLabels(page){
+  return page.split('·').map(s=>s.trim()).filter(Boolean);
+}
+
+function resolveControlLabel(query,labels){
+  const q=query.toLowerCase();
+  const exact=labels.find(label=>label.toLowerCase()===q);
+  if(exact) return exact;
+  return labels.find(label=>{
+    const lower=label.toLowerCase();
+    return lower.startsWith(q+' ') || lower.includes(q);
+  });
+}
+
+export function controlListFollowUp(text,labels=null){
+  const question=normalizeQuestion(text);
+  const ordinal=/^(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?: one)?$/.exec(question);
+  if(ordinal && labels?.length){
+    const index=ordinals.indexOf(ordinal[1]);
+    if(index>=0 && index<labels.length) return {label:labels[index],role:'control'};
+  }
+  const tell=/^tell me about (?:the )?(.+?)(?: (button|link|control|tab))?$/.exec(question);
+  if(!tell) return null;
+  const role=tell[2]||'control';
+  let label=tell[1].trim();
+  if(!label) return null;
+  if(labels) label=resolveControlLabel(label,labels) ?? label;
+  return {label,role};
+}
+
 export function pageReaderWanted(text,uncertain=false){
   const more=readMorePhrase(text);
   const list=screenControlListing(text) || namedControlQuestion(text);
@@ -55,22 +87,35 @@ export function pageReader(call){
     const name=body.slice(split+1);
     return `${name} is a ${role}.`;
   }
+  function wanted(text,uncertain=false){
+    if(pageReaderWanted(text,uncertain)) return true;
+    if(cursor?.kind!=='controls') return false;
+    return !!controlListFollowUp(text,controlLabels(cursor.page));
+  }
   async function read(text,hwnd,current){
     const more=readMorePhrase(text);
     const named=namedControlQuestion(text);
     const list=screenControlListing(text);
     const read=pageReadStart(text);
-    if(!more && !list && !named && !read) return;
-    if(!hwnd || hwnd==='0' || more && hwnd!==cursor?.hwnd) return 'Say “read this page”';
-    const kind=more?cursor.kind:named?'control':list?'controls':'read';
+    const listed=cursor?.kind==='controls' && cursor.hwnd===hwnd?controlLabels(cursor.page):null;
+    const followUp=listed && controlListFollowUp(text,listed);
+    if(!more && !list && !named && !read && !followUp) return;
+    if(!hwnd || hwnd==='0' || (more || followUp) && hwnd!==cursor?.hwnd) return more?'Say “read this page”':undefined;
+    const target=followUp || named;
+    const kind=more?cursor.kind:target?'control':list?'controls':'read';
     const previous=cursor;
+    const controlsList=previous?.kind==='controls'?previous:null;
     reset();
     let result;
     try{
-      result=await call('desktop',named?[kind,hwnd,named.role]:[kind,hwnd],undefined,named?.label);
+      result=await call('desktop',target?[kind,hwnd,target.role]:[kind,hwnd],undefined,target?.label);
     }catch{return 'Can’t read this page';}
     if(!current()) return;
-    if(named) return controlReply(result);
+    if(target){
+      const reply=controlReply(result);
+      if(controlsList) cursor=controlsList;
+      return reply;
+    }
     if(!result.startsWith('page ')) return result==='changed'?'Window changed':'Bring Chrome forward';
     const page=result.slice(5).trim().replace(/\s+/g,' ');
     if(!page) return 'No visible text found';
@@ -85,5 +130,5 @@ export function pageReader(call){
     cursor={hwnd,kind,page,at:end+(page[end]===' '?1:0)};
     return page.slice(at,end)+(end<page.length?'…':'');
   }
-  return {read,reset};
+  return {read,reset,wanted};
 }

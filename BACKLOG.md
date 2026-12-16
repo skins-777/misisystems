@@ -24,7 +24,7 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 ## Next
 
-- **Follow-up after a control list.** After “what can I click here?”, a line like “tell me about Save” or “the second one” could bind to the last controls pass without re-scanning the whole page.
+- ~~**Follow-up after a control list.**~~ After a controls listing, “tell me about …” and ordinals like “the second one” resolve against the last list and call the local `control` describe pass instead of running another full-page controls scan. The list stays on the stack for further follow-ups until a full voice reset.
 - **Named control on uncertain short labels.** One-word names under four characters still need an exact UIA match; partial names could fall back to listing when confidence is low.
 
 ## Checked, 2026-12-16

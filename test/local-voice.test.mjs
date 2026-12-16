@@ -86,6 +86,30 @@ test('named control explain-back uses a local describe pass, not the control lis
   assert.deepEqual(calls,[[['control','42','button'],'save']]);
 });
 
+test('control list follow-up describes one item without rescanning the page',async()=>{
+  const calls=[];
+  const reader=pageReader(async(_,args,signal,input)=>{
+    calls.push([args,input]);
+    if(args[0]==='controls') return 'page Save · Cancel · Help';
+    return 'control button|Cancel';
+  });
+  const hwnd='42';
+  const current=()=>true;
+  assert.equal(await reader.read('what can i click here',hwnd,current),'Save · Cancel · Help');
+  assert.deepEqual(calls,[[['controls','42'],undefined]]);
+  calls.length=0;
+  assert.equal(await reader.read('tell me about cancel',hwnd,current),'Cancel is a button.');
+  assert.deepEqual(calls,[[['control','42','control'],'Cancel']]);
+  calls.length=0;
+  assert.equal(await reader.read('the second one',hwnd,current),'Cancel is a button.');
+  assert.deepEqual(calls,[[['control','42','control'],'Cancel']]);
+  const reader2=pageReader(async()=>'page A · B');
+  assert.equal(reader2.wanted('the second one',false),false);
+  await reader2.read('list the buttons',hwnd,current);
+  assert.ok(reader2.wanted('the second one',false));
+  assert.ok(reader2.wanted('tell me about a',false));
+});
+
 test('screen element questions list visible controls without the vision path',async()=>{
   const calls=[];
   const reader=pageReader(async(_,args)=>{calls.push(args);return 'page Save · Cancel · Help';});
