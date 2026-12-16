@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { assertCiBaseline, loadCiBaseline } from './ci-baseline.mjs';
 import { scoreByTier } from './score.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -147,6 +148,25 @@ for (const [name, data] of Object.entries(byModel)) {
       `  ${tier}x  WER ${(s.meanWer * 100).toFixed(1)}%  routing ${s.routed}/${s.count}  median ${s.medianLatencyMs} ms`
     );
   }
+}
+
+if (ci) {
+  const baseline = loadCiBaseline();
+  const vosk = byModel[baseline.model];
+  const tierScore = vosk?.tiers[String(baseline.tier)];
+  if (!tierScore) {
+    throw new Error(`CI run missing ${baseline.model} scores for tier ${baseline.tier}×`);
+  }
+  assertCiBaseline(tierScore, baseline);
+  console.log(`GATE ${JSON.stringify({
+    fastspeech: {
+      model: baseline.model,
+      tier: baseline.tier,
+      routed: tierScore.routed,
+      total: tierScore.count,
+      meanWer: Number(tierScore.meanWer.toFixed(4))
+    }
+  })}`);
 }
 
 function rowFromDecode(clip, d) {

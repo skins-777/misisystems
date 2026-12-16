@@ -14,6 +14,7 @@ Future agents improve Mochi one pull request at a time. The loop is mechanical: 
 - No new network calls or data collection without Gio's approval. Do not add telemetry, remote logging, or a new hosted model.
 - Prefer small local models and deterministic rules. MiniLM heads in `src/*-head.json`, regex parsers, and the existing local speech helpers come before any new service.
 - Keep `BACKLOG.md` ordered by impact. When a change starts, say which item it addresses. Add newly found work to the list instead of widening the pull request.
+- **Speech decoder changes:** A live-model swap or a new second listen must beat held-out routing and WER on `bench/fastspeech/` fast tiers (1.25×–1.75×) on Gio's machine without regressing 1.0×. CI enforces the committed floor in `bench/fastspeech/ci-baseline.json` via `node bench/fastspeech/run.mjs --ci` (Vosk small, open recognizer). Lowering `minRouted` or raising `maxMeanWer` belongs only in a pull request that ships the new decoder and shows the full matrix in the description. The gate table does not yet compare fastspeech; the headless CI job is the check.
 
 ## How a change lands
 

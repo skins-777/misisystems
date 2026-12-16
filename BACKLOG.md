@@ -12,7 +12,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 4. **whisper.cpp small.en second listen.** Lowest WER among whisper.cpp models in the matrix; ~1.9 s median per utterance on this CPU (borderline for a second pass).
 5. **Synthetic training audio generator.** Piper TTS, several voices, 1.2–1.8× speed; output under `.cache/` or `private/`, not committed.
 6. **Fine-tune on fast speech (Parakeet 0.6B or whisper-small).** Worth it: even the best decoders still drop routing and WER at 1.75× (see survey); train on synthetic + licensed + `private/` with routing-aware loss or hard-example mining; weights off CI, sha256 release like MiniLM.
-7. **Loop rule for speech model changes.** A model swap must beat held-out WER and routing on fast tiers without regressing 1.0×, or the change is reverted (document in IMPROVE.md / gate when wired).
+7. ~~**Loop rule for speech model changes.**~~ CI enforces `bench/fastspeech/ci-baseline.json` on `run.mjs --ci`; `IMPROVE.md` documents the decoder-change rule. Gate table still omits fastspeech (headless job only).
 
 ## Next
 
