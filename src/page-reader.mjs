@@ -16,6 +16,11 @@ export function namedControlQuestion(text){
   return {label,role:match[2]};
 }
 
+export function shortNamedControlLabel(label){
+  const words=label.trim().split(/\s+/).filter(Boolean);
+  return words.length===1 && words[0].length<4;
+}
+
 export function screenControlListing(text){
   return /^(?:what can i click(?: here)?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text)
     || screenAsk.test(text);
@@ -92,17 +97,23 @@ export function pageReader(call){
     if(cursor?.kind!=='controls') return false;
     return !!controlListFollowUp(text,controlLabels(cursor.page));
   }
-  async function read(text,hwnd,current){
+  async function read(text,hwnd,current,uncertain=false){
     const more=readMorePhrase(text);
-    const named=namedControlQuestion(text);
+    let named=namedControlQuestion(text);
     const list=screenControlListing(text);
     const read=pageReadStart(text);
     const listed=cursor?.kind==='controls' && cursor.hwnd===hwnd?controlLabels(cursor.page):null;
     const followUp=listed && controlListFollowUp(text,listed);
-    if(!more && !list && !named && !read && !followUp) return;
+    let listControls=list;
+    if(named && uncertain && shortNamedControlLabel(named.label)){
+      listControls=true;
+      named=null;
+    }
+    if(!more && !listControls && !named && !read && !followUp) return;
     if(!hwnd || hwnd==='0' || (more || followUp) && hwnd!==cursor?.hwnd) return more?'Say “read this page”':undefined;
     const target=followUp || named;
-    const kind=more?cursor.kind:target?'control':list?'controls':'read';
+    const describeTarget=target && !followUp?target:null;
+    const kind=more?cursor.kind:target?'control':listControls?'controls':'read';
     const previous=cursor;
     const controlsList=previous?.kind==='controls'?previous:null;
     reset();
@@ -112,6 +123,16 @@ export function pageReader(call){
     }catch{return 'Can’t read this page';}
     if(!current()) return;
     if(target){
+      if(result==='missing' && describeTarget && shortNamedControlLabel(describeTarget.label)){
+        try{result=await call('desktop',['controls',hwnd],undefined,undefined);}
+        catch{return 'Can’t read this page';}
+        if(!current()) return;
+        if(!result.startsWith('page ')) return result==='changed'?'Window changed':'Bring Chrome forward';
+        const page=result.slice(5).trim().replace(/\s+/g,' ');
+        if(!page) return 'No visible text found';
+        cursor={hwnd,kind:'controls',page,at:0};
+        return page;
+      }
       const reply=controlReply(result);
       if(controlsList) cursor=controlsList;
       return reply;

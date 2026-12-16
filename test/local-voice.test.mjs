@@ -86,6 +86,32 @@ test('named control explain-back uses a local describe pass, not the control lis
   assert.deepEqual(calls,[[['control','42','button'],'save']]);
 });
 
+test('short named controls fall back to listing when speech is uncertain',async()=>{
+  const calls=[];
+  const reader=pageReader(async(_,args,signal,input)=>{
+    calls.push([args,input]);
+    return 'page Go · Save · Help';
+  });
+  const hwnd='42';
+  const reply=await reader.read('what does the go button do',hwnd,()=>true,true);
+  assert.equal(reply,'Go · Save · Help');
+  assert.deepEqual(calls,[[['controls',hwnd],undefined]]);
+  calls.length=0;
+  await reader.read('what does the save button do',hwnd,()=>true,true);
+  assert.deepEqual(calls,[[['control',hwnd,'button'],'save']]);
+});
+
+test('short named controls list the page when an exact UIA match is missing',async()=>{
+  const calls=[];
+  const reader=pageReader(async(_,args,signal,input)=>{
+    calls.push([args,input]);
+    return args[0]==='control'?'missing':'page Go · Save · Help';
+  });
+  const reply=await reader.read('what does the go button do','42',()=>true);
+  assert.equal(reply,'Go · Save · Help');
+  assert.deepEqual(calls,[[['control','42','button'],'go'],[['controls','42'],undefined]]);
+});
+
 test('control list follow-up describes one item without rescanning the page',async()=>{
   const calls=[];
   const reader=pageReader(async(_,args,signal,input)=>{
