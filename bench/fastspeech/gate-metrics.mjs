@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { loadCiBaseline } from './ci-baseline.mjs';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -39,6 +40,24 @@ export function loadGateSnapshot(dir) {
   });
   if (!score) throw new Error(`${path} is incomplete`);
   return score;
+}
+
+/**
+ * Reference scores for gate "main" column: snapshot when present, else ci-baseline floors.
+ * @param {string} dir Repository or worktree root
+ * @returns {FastspeechGate | null}
+ */
+export function loadGateReference(dir) {
+  const snap = join(dir, 'bench', 'fastspeech', 'ci-gate-snapshot.json');
+  if (existsSync(snap)) return loadGateSnapshot(dir);
+  const baseline = join(dir, 'bench', 'fastspeech', 'ci-baseline.json');
+  if (!existsSync(baseline)) return null;
+  const floor = loadCiBaseline(baseline);
+  return normalizeFastspeechGate({
+    count: floor.total,
+    routed: floor.minRouted,
+    meanWer: floor.maxMeanWer
+  });
 }
 
 /**
