@@ -2,6 +2,7 @@ import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'elect
 import { join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
+import { nextDiffStep } from './code-question.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -9,6 +10,27 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     if (process.argv.includes('--check-dock')) throw new Error(detail);
     return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
   };
+
+  async function explainChange() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const data = folder ? await readRepository(folder) : await readSample();
+      if (!data.files.length) return 'No changed lines yet. Save a tracked file or stage a new one.';
+      const file = await activeFile(data.files);
+      if (!file) return folder
+        ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
+        : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.';
+      const step = nextDiffStep(data.steps, progress, file.path);
+      if (!step) return 'No additions in that file yet.';
+      progress = step;
+      return step.explanation;
+    } catch {
+      return 'Unable to read the change. Check Git, your repository and Windows OCR.';
+    } finally {
+      busy = false;
+    }
+  }
 
   async function invoke(cursor = screen.getCursorScreenPoint()) {
     if (isArmed()) return cancel();
@@ -105,5 +127,5 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   },32);
   dock.once('closed',()=>clearInterval(timer));
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
-  return { show, invoke, openViewer, busy:()=>busy };
+  return { show, invoke, openViewer, explainChange, busy:()=>busy };
 }
