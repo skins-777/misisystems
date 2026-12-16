@@ -14,7 +14,7 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 ## Next
 
-- **Page-reader phrases.** Add common continuations such as “keep going” and “go on” beside “read more”, with the same window guardrails.
+- ~~**Page-reader phrases.**~~ “Keep going” and “go on” continue page reading like “read more”, with the same window guardrails (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 - **Open screen questions without OpenAI.** README explain-back and page reader cover some cases; arbitrary “what does this button do?” in natural mode still misses without the vision path. The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
 
 ## Checked, 2026-12-16

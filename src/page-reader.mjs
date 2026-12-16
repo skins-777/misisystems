@@ -3,7 +3,7 @@ export function pageReader(call){
   let cursor;
   function reset(){cursor=null;}
   async function read(text,hwnd,current){
-    const more=/^(?:read more|keep reading|continue reading|next part)$/.test(text);
+    const more=/^(?:read more|keep reading|continue reading|next part|keep going|go on)$/.test(text);
     const list=/^(?:what can i click(?: here)?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text);
     if(!more && !list && !/^(?:read (?:me )?(?:this|the|this page|the page|this screen|the screen|what's here|what is here)|what(?:'s| is) on (?:this|the) (?:page|screen))$/.test(text)) return;
     if(!hwnd || hwnd==='0' || more && hwnd!==cursor?.hwnd) return 'Say “read this page”';
