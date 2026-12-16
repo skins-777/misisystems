@@ -19,6 +19,7 @@ export function correctedTabRequest(text,request){
 
 const videoCorrection=/^(?:no,? )?(?:(?:not|wrong) )?(?:that )?(?:one|video)|(?:the )?other(?: one| video)?$/;
 const seekCorrection=/^(?:undo(?: that)?|take it back|wrong way|the other way)$/;
+const absoluteSeekCorrection=/^(?:no,? )?(?:(?:wrong|not that) time|different time),? /;
 
 export function correctedMediaRequest(text,request){
   if(!request) return null;
@@ -26,6 +27,12 @@ export function correctedMediaRequest(text,request){
     return {...request,index:1-request.index};
   if(request.kind==='seek' && request.relative && seekCorrection.test(text) && request.seconds)
     return {...request,seconds:-request.seconds};
+  if(request.kind==='seek' && !request.relative){
+    const candidate=text.replace(absoluteSeekCorrection,'').trim();
+    if(browserRequest(candidate)) return null;
+    const seconds=duration(candidate);
+    if(seconds!==null && seconds<=86400) return {kind:'seek',seconds,relative:false};
+  }
   return null;
 }
 
