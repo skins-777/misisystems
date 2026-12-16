@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 /**
  * CI fastspeech scores for the improvement-loop gate (Vosk small, 1.0× tier only).
  */
+
+const packageRoot = dirname(fileURLToPath(import.meta.url));
+const defaultSnapshot = join(packageRoot, 'ci-gate-snapshot.json');
 
 /** @typedef {{ count: number, routed: number, wrongRoute: number, meanWer: number }} FastspeechGate */
 
@@ -15,6 +22,23 @@ export function normalizeFastspeechGate(raw) {
   const wrongRoute = raw.wrongRoute ?? count - routed;
   const meanWer = typeof raw.meanWer === 'number' ? raw.meanWer : 0;
   return { count, routed, wrongRoute, meanWer };
+}
+
+/**
+ * @param {string} [dir] Repository or worktree root containing bench/fastspeech/
+ * @returns {FastspeechGate}
+ */
+export function loadGateSnapshot(dir) {
+  const path = dir ? join(dir, 'bench', 'fastspeech', 'ci-gate-snapshot.json') : defaultSnapshot;
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  const score = normalizeFastspeechGate({
+    count: raw.count,
+    total: raw.count,
+    routed: raw.routed,
+    meanWer: raw.meanWer
+  });
+  if (!score) throw new Error(`${path} is incomplete`);
+  return score;
 }
 
 /**

@@ -5,9 +5,12 @@ import {
   ciVoskTier1Score,
   fastspeechGateLine,
   fastspeechRegressions,
+  loadGateSnapshot,
   normalizeFastspeechGate,
   parseFastspeechGate
 } from '../bench/fastspeech/gate-metrics.mjs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { normalizeWords, wordErrorRate } from '../bench/fastspeech/wer.mjs';
 import { scoreUtterances } from '../bench/fastspeech/score.mjs';
 
@@ -39,6 +42,14 @@ describe('fastspeech CI baseline', () => {
 });
 
 describe('fastspeech gate metrics', () => {
+  const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('loads the committed gate snapshot for main', () => {
+    const snap = loadGateSnapshot(repo);
+    assert.equal(snap.count, 16);
+    assert.equal(snap.routed, 7);
+    assert.equal(snap.wrongRoute, 9);
+  });
   it('parses legacy human bench output from older main', () => {
     const legacy = '\n## vosk (Vosk small)\n  1x  WER 20.8%  routing 7/16  median 742 ms\n';
     assert.deepEqual(parseFastspeechGate(legacy), {

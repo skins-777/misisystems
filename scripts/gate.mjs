@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fastspeechRegressions, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
+import { fastspeechRegressions, loadGateSnapshot, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
 
 const root = process.cwd();
 const heads = ['seek-head.json', 'web-head.json', 'navigation-head.json', 'video-head.json', 'target-head.json'];
@@ -72,7 +72,7 @@ function countTests(text) {
   return { pass: counts.pass, fail: counts.fail, skip: counts.skipped ?? 0 };
 }
 
-function measure(dir) {
+function measure(dir, { fastspeechMode = 'run' } = {}) {
   const before = digest(dir);
   const seekRun = run(['scripts/evaluate-seek.mjs'], dir);
   const practiceRun = run(['scripts/practice-navigation.mjs'], dir);
@@ -80,7 +80,8 @@ function measure(dir) {
   let speechRun = { status: 0, stdout: '', stderr: '' };
   if (existsSync(speechScript)) speechRun = run(['scripts/evaluate-speech-routing.mjs'], dir);
   let fastRun = { status: 0, stdout: '', stderr: '' };
-  if (existsSync(join(dir, 'bench', 'fastspeech', 'run.mjs'))) {
+  const fastBench = join(dir, 'bench', 'fastspeech', 'run.mjs');
+  if (fastspeechMode === 'run' && existsSync(fastBench)) {
     fastRun = run(['bench/fastspeech/run.mjs', '--ci'], dir);
   }
   const testRun = run(['--test', ...testFiles(dir)], dir);
@@ -99,14 +100,17 @@ function measure(dir) {
     throw new Error(`Speech routing evaluation produced no score.\n${speechRun.stderr || speechRun.stdout}`);
   }
   if (!tests) throw new Error(`Test run produced no summary (exit ${testRun.status}).\n${testRun.stderr || testRun.stdout}`);
-  const fastspeech = existsSync(join(dir, 'bench', 'fastspeech', 'run.mjs'))
-    ? parseFastspeechGate(fastRun.stdout || '')
-    : null;
-  if (existsSync(join(dir, 'bench', 'fastspeech', 'run.mjs')) && fastRun.status !== 0) {
-    throw new Error(`Fastspeech CI benchmark failed (exit ${fastRun.status}).\n${fastRun.stderr || fastRun.stdout}`);
-  }
-  if (existsSync(join(dir, 'bench', 'fastspeech', 'run.mjs')) && !fastspeech) {
-    throw new Error(`Fastspeech CI benchmark produced no score.\n${fastRun.stderr || fastRun.stdout}`);
+  let fastspeech = null;
+  if (fastspeechMode === 'snapshot' && existsSync(join(dir, 'bench', 'fastspeech', 'ci-gate-snapshot.json'))) {
+    fastspeech = loadGateSnapshot(dir);
+  } else if (fastspeechMode === 'run' && existsSync(fastBench)) {
+    fastspeech = parseFastspeechGate(fastRun.stdout || '');
+    if (fastRun.status !== 0) {
+      throw new Error(`Fastspeech CI benchmark failed (exit ${fastRun.status}).\n${fastRun.stderr || fastRun.stdout}`);
+    }
+    if (!fastspeech) {
+      throw new Error(`Fastspeech CI benchmark produced no score.\n${fastRun.stderr || fastRun.stdout}`);
+    }
   }
   return {
     seek,
@@ -143,7 +147,7 @@ function measureMain() {
     linkDependency(join(root, 'out'), join(dir, 'out'));
     const fastCache = join(root, 'bench', 'fastspeech', '.cache');
     if (existsSync(fastCache)) linkDependency(fastCache, join(dir, 'bench', 'fastspeech', '.cache'));
-    return measure(dir);
+    return measure(dir, { fastspeechMode: 'snapshot' });
   } finally {
     unlinkDependency(join(dir, 'node_modules'));
     unlinkDependency(join(dir, 'out'));
@@ -170,7 +174,7 @@ function failedRuns(side) {
 console.log('Measuring origin/main before this checkout, without retraining.');
 const main = measureMain();
 console.log('Measuring this checkout.');
-const head = measure(root);
+const head = measure(root, { fastspeechMode: 'run' });
 
 const rows = [
   compare('tests passed', main.tests.pass, head.tests.pass, { higherIsBetter: true }),
@@ -187,11 +191,16 @@ const rows = [
   compare('speech routing total', main.speechRouting.total, head.speechRouting.total, { higherIsBetter: true })
 ];
 if (main.fastspeech && head.fastspeech) {
+  const fmtWer = v => `${(v * 100).toFixed(2)}%`;
+  const dRouted = head.fastspeech.routed - main.fastspeech.routed;
+  const dWrong = head.fastspeech.wrongRoute - main.fastspeech.wrongRoute;
+  const dWer = (head.fastspeech.meanWer - main.fastspeech.meanWer) * 100;
+  const dCount = head.fastspeech.count - main.fastspeech.count;
   rows.push(
-    compare('fastspeech routed', main.fastspeech.routed, head.fastspeech.routed, { higherIsBetter: true }),
-    compare('fastspeech wrongRoute', main.fastspeech.wrongRoute, head.fastspeech.wrongRoute, { higherIsBetter: false }),
-    `| fastspeech mean WER | ${(main.fastspeech.meanWer * 100).toFixed(2)}% | ${(head.fastspeech.meanWer * 100).toFixed(2)}% | ${((head.fastspeech.meanWer - main.fastspeech.meanWer) * 100).toFixed(2)} pp |`,
-    compare('fastspeech count', main.fastspeech.count, head.fastspeech.count, { higherIsBetter: true })
+    `| fastspeech routed | ${main.fastspeech.routed} | ${head.fastspeech.routed} | ${dRouted > 0 ? `+${dRouted}` : String(dRouted)} |`,
+    `| fastspeech wrongRoute | ${main.fastspeech.wrongRoute} | ${head.fastspeech.wrongRoute} | ${dWrong > 0 ? `+${dWrong}` : String(dWrong)} |`,
+    `| fastspeech mean WER | ${fmtWer(main.fastspeech.meanWer)} | ${fmtWer(head.fastspeech.meanWer)} | ${dWer.toFixed(2)} pp |`,
+    `| fastspeech count | ${main.fastspeech.count} | ${head.fastspeech.count} | ${dCount > 0 ? `+${dCount}` : String(dCount)} |`
   );
   worse.push(...fastspeechRegressions(main.fastspeech, head.fastspeech));
 }
