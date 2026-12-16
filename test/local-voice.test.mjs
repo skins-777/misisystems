@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {needsReview,reviewedCommand} from '../src/second-listen.mjs';
-import {pageReader} from '../src/page-reader.mjs';
+import {pageReader,pageReaderWanted,screenControlListing} from '../src/page-reader.mjs';
 import {browserDialogue} from '../src/browser-dialogue.mjs';
 import {pointControl} from '../src/point-control.mjs';
 
@@ -38,6 +38,21 @@ test('visible page text stays display-only, scoped to the current page and windo
   assert.match(await read('go on'),/Say/);
   assert.equal(await read('what can i click'),'Another document');
   assert.deepEqual(calls.map(([name])=>name),['read','read','read','read','read','controls']);
+});
+
+test('uncertain speech still lists on-screen controls for element questions',()=>{
+  for(const phrase of [
+    'what does this button do',
+    'what will this button do',
+    'what can i click here',
+    'list the buttons'
+  ]){
+    assert.ok(screenControlListing(phrase),phrase);
+    assert.ok(pageReaderWanted(phrase,true),phrase);
+  }
+  assert.equal(pageReaderWanted('read more',true),false);
+  assert.equal(pageReaderWanted('read this page',true),false);
+  assert.ok(pageReaderWanted('read this page',false));
 });
 
 test('screen element questions list visible controls without the vision path',async()=>{
