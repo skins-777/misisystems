@@ -1,0 +1,8 @@
+{
+  "model": "vosk",
+  "tier": 1,
+  "total": 16,
+  "minRouted": 7,
+  "maxMeanWer": 0.22,
+  "note": "1.0× espeak command phrases, open Vosk recognizer + unclear gate (see bench/fastspeech/decode-vosk.py). CI runs node bench/fastspeech/run.mjs --ci. Model swaps must beat held-out tiers locally before lowering these floors."
+}

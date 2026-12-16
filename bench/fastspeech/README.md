@@ -27,7 +27,7 @@ node bench/fastspeech/install-deps.mjs       # CI baseline weights (Vosk small +
 node bench/fastspeech/install-deps.mjs --full  # + Vosk 0.22, whisper small/turbo q5, sherpa-onnx matrix
 node bench/fastspeech/generate.mjs             # generated/speed-*x/phrase-*.pcm (needs espeak-ng + sox)
 node bench/fastspeech/run.mjs                  # all models in models.json → generated/results.json
-node bench/fastspeech/run.mjs --ci             # 1.0× only, Vosk small (for CI)
+node bench/fastspeech/run.mjs --ci             # 1.0× only, Vosk small (for CI; checks ci-baseline.json)
 node bench/fastspeech/run.mjs --models vosk,whisper-tiny,sherpa-moonshine-tiny
 ```
 
