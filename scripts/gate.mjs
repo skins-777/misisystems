@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fastspeechRegressions, loadGateSnapshot, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
+import { fastspeechRegressions, loadGateReference, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
 
 const root = process.cwd();
 const heads = ['seek-head.json', 'web-head.json', 'navigation-head.json', 'video-head.json', 'target-head.json'];
@@ -101,8 +101,8 @@ function measure(dir, { fastspeechMode = 'run' } = {}) {
   }
   if (!tests) throw new Error(`Test run produced no summary (exit ${testRun.status}).\n${testRun.stderr || testRun.stdout}`);
   let fastspeech = null;
-  if (fastspeechMode === 'snapshot' && existsSync(join(dir, 'bench', 'fastspeech', 'ci-gate-snapshot.json'))) {
-    fastspeech = loadGateSnapshot(dir);
+  if (fastspeechMode === 'snapshot') {
+    fastspeech = loadGateReference(dir);
   } else if (fastspeechMode === 'run' && existsSync(fastBench)) {
     fastspeech = parseFastspeechGate(fastRun.stdout || '');
     if (fastRun.status !== 0) {
@@ -190,6 +190,7 @@ const rows = [
   compare('speech routing correct', main.speechRouting.correct, head.speechRouting.correct, { higherIsBetter: true }),
   compare('speech routing total', main.speechRouting.total, head.speechRouting.total, { higherIsBetter: true })
 ];
+if (!main.fastspeech && head.fastspeech) main.fastspeech = loadGateReference(root);
 if (main.fastspeech && head.fastspeech) {
   const fmtWer = v => `${(v * 100).toFixed(2)}%`;
   const dRouted = head.fastspeech.routed - main.fastspeech.routed;
