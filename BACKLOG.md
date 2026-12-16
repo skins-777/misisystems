@@ -41,6 +41,12 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 - ~~**Follow-up after a control list.**~~ After a controls listing, “tell me about …” and ordinals like “the second one” resolve against the last list and call the local `control` describe pass instead of running another full-page controls scan. The list stays on the stack for further follow-ups until a full voice reset.
 - ~~**Named control on uncertain short labels.**~~ One-word labels under four characters skip a single-control UIA describe when speech is uncertain, and a failed describe falls back to the on-screen controls list (`src/page-reader.mjs`, `test/local-voice.test.mjs`). Desktop still requires an exact match for short names when a describe is attempted.
 
+## Next
+
+- ~~**On-page control listing phrasing.**~~ “What buttons are on this page?”, “what links are here?”, and “what are the controls on this screen?” list visible controls through the page reader like “what can I click here?” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
+- **Local declines for common chit-chat.** Weather, time, and jokes already get a spoken decline; extend the same pattern to volume, mouse location, and similar non-commands so natural mode does not fall through to MiniLM unknown.
+- **Page-reader continuations.** “Read the rest” and “read on” should continue chunked page reading like “read more”.
+
 ## Checked, 2026-12-16
 
 OpenDive is https://github.com/sahilmahendrakar/opendive (MIT). The announcement is https://x.com/sahilmdkr/status/2132995615969951816. Earlybird weights are public at https://huggingface.co/sahilmahendrakar/Earlybird-29M (MIT, fine-tuned from Moonshine Tiny, also MIT). Kinglet's weights are not public. `fastcu/live/weights.py` fetches them from the private repo `sahilmahendrakar/fastcu-weights`, and the README says they ship with a later write-up.

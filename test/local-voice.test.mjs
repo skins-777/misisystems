@@ -40,6 +40,19 @@ test('visible page text stays display-only, scoped to the current page and windo
   assert.deepEqual(calls.map(([name])=>name),['read','read','read','read','read','controls']);
 });
 
+test('on-page control listing accepts natural what-are-the-buttons phrasing',()=>{
+  for(const phrase of [
+    'what buttons are on this page',
+    'what links are here',
+    'what are the controls',
+    'what are the controls on this screen',
+  ]){
+    assert.ok(screenControlListing(phrase),phrase);
+    assert.ok(pageReaderWanted(phrase,false),phrase);
+    assert.ok(pageReaderWanted(phrase,true),phrase);
+  }
+});
+
 test('uncertain speech still lists on-screen controls for element questions',()=>{
   for(const phrase of [
     'what does this button do',
