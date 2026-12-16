@@ -131,7 +131,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   });
   function sleep(idle=false){
     review?.abort();
-    reader.reset();
+    if(!idle) reader.reset();
     if(idle){
       pointer.dismiss();
       dialogue.dismiss();
