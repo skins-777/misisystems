@@ -36,6 +36,14 @@ test('visible page text stays display-only, scoped to the current page and windo
   assert.deepEqual(calls.map(([name])=>name),['read','read','read','controls']);
 });
 
+test('idle dismiss hides the pointer but keeps the last locate context for i meant',async()=>{
+  const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};
+  const screen={getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1000,height:800}}),screenToDipPoint:p=>p};
+  const p=pointControl({dock,screen,send(){},reduced:()=>true,call:async(_,args)=>args[0]==='locate'?'missing':'clicked'});
+  await p.preview('pricing','9','','hit the pricing button',true);
+  p.dismiss();
+  assert.ok(p.answer('i meant help center','9',false));
+});
 test('explicit correction teaches the same window a label, never a coordinate or automatic click',async()=>{
   const calls=[];
   const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};

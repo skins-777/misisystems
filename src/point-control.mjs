@@ -228,6 +228,6 @@ export function pointControl({dock,screen,send,reduced,call=native,teach,fallbac
     if(last.hwnd!==hwnd){context=null;reset();return send('feedback','Window changed. Ask again');}
     return preview('account',hwnd,last.location,last.phrase,false,name);
   }
-  return {reset:()=>{context=null;reset();},preview,previewVideo,answer,spell,
+  return {dismiss:()=>reset(),reset:()=>{context=null;reset();},preview,previewVideo,answer,spell,
     beginSpelling:()=>{if(!context?.account) context=null;reset();}};
 }
