@@ -7,6 +7,16 @@ const canTeach=text=>text && text.length<=100 && /^[a-z ]+$/.test(text) &&
 
 // No idle observation. A spoken demonstration checks only Chrome tab count
 // and selected index in the same foreground window, for at most ten seconds.
+const tabCorrection=/^(?:no,? )?(?:(?:not|wrong) )?that tab|(?:the )?other(?: tab| one)?|a different tab$/;
+const flipTab=tab=>tab==='next'?'previous':tab==='previous'||tab==='last'?'next':'next';
+
+export function correctedTabRequest(text,request){
+  if(!tabCorrection.test(text) || !request) return null;
+  if(request.kind==='switchtab') return {kind:'switchtab',tab:flipTab(request.tab)};
+  if(request.kind==='newtab') return {kind:'switchtab',tab:'next'};
+  return null;
+}
+
 export function browserDialogue({controls,say,teach,execute,pause=wait}){
   let observation,pending;
   function reset(){
@@ -74,17 +84,10 @@ export function browserDialogue({controls,say,teach,execute,pause=wait}){
       else execute(last.request,hwnd);
       return true;
     }
-    const tabCorrection=/^(?:no,? )?(?:(?:not|wrong) )?that tab|(?:the )?other(?: tab| one)?|a different tab$/.test(text);
-    if(tabCorrection && last?.request && last.hwnd===hwnd && !uncertain && !last.time){
-      const flip=tab=>tab==='next'?'previous':tab==='previous'||tab==='last'?'next':'next';
-      if(last.request.kind==='switchtab'){
-        execute({kind:'switchtab',tab:flip(last.request.tab)},hwnd);
-        return true;
-      }
-      if(last.request.kind==='newtab'){
-        execute({kind:'switchtab',tab:'next'},hwnd);
-        return true;
-      }
+    const corrected=correctedTabRequest(text,last?.request);
+    if(corrected && last?.request && last.hwnd===hwnd && !uncertain && !last.time){
+      execute(corrected,hwnd);
+      return true;
     }
     if(last?.time && !uncertain && last.hwnd===hwnd){
       const seconds=duration(text);

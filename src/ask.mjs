@@ -5,7 +5,7 @@ import {accountClues,describe,denied,screenWords} from './screen-intent.mjs';
 import { Worker } from 'node:worker_threads';
 import { desktopRequest, repeatRequest } from './voice-actions.mjs';
 import { videoDialogue } from './clarify.mjs';
-import {browserDialogue} from './browser-dialogue.mjs';
+import {browserDialogue,correctedTabRequest} from './browser-dialogue.mjs';
 import {browserRequest} from './browser-intent.mjs';
 import {pageReader} from './page-reader.mjs';
 import {webCandidate} from './web-intent.mjs';
@@ -221,6 +221,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
         return worker?.postMessage({token,text,hwnd});
       }
       if(pointer.answer(text,hwnd,uncertain)) return;
+      const tabFix=lastAction && hwnd===lastAction.hwnd && !uncertain && correctedTabRequest(text,lastAction.request);
+      if(tabFix) return execute(tabFix,hwnd);
       if(browser.respond(text,hwnd,{uncertain,alternative,previous})){
         dialogue.reset();
         return;
