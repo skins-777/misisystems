@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {needsReview,reviewedCommand} from '../src/second-listen.mjs';
-import {pageReader,pageReaderWanted,screenControlListing} from '../src/page-reader.mjs';
+import {pageReader,pageReaderWanted,screenControlListing,namedControlQuestion} from '../src/page-reader.mjs';
 import {browserDialogue} from '../src/browser-dialogue.mjs';
 import {pointControl} from '../src/point-control.mjs';
 
@@ -53,6 +53,37 @@ test('uncertain speech still lists on-screen controls for element questions',()=
   assert.equal(pageReaderWanted('read more',true),false);
   assert.equal(pageReaderWanted('read this page',true),false);
   assert.ok(pageReaderWanted('read this page',false));
+});
+
+test('named control questions ask for a single on-screen role and label',()=>{
+  for(const [phrase,expected] of [
+    ['what does the save button do',{label:'save',role:'button'}],
+    ['what will the cancel button do',{label:'cancel',role:'button'}],
+    ['what is the help link',{label:'help',role:'link'}],
+    ['what is the checkout tab for',{label:'checkout',role:'tab'}],
+  ]){
+    assert.deepEqual(namedControlQuestion(phrase),expected,phrase);
+    assert.ok(pageReaderWanted(phrase,false),phrase);
+    assert.ok(pageReaderWanted(phrase,true),phrase);
+  }
+  for(const phrase of [
+    'what does this button do',
+    'what does save do',
+    'click the save button',
+  ]){
+    assert.equal(namedControlQuestion(phrase),null,phrase);
+  }
+});
+
+test('named control explain-back uses a local describe pass, not the control list',async()=>{
+  const calls=[];
+  const reader=pageReader(async(_,args,signal,input)=>{
+    calls.push([args,input]);
+    return 'control button|Save';
+  });
+  const reply=await reader.read('what does the save button do','42',()=>true);
+  assert.equal(reply,'Save is a button.');
+  assert.deepEqual(calls,[[['control','42','button'],'save']]);
 });
 
 test('screen element questions list visible controls without the vision path',async()=>{

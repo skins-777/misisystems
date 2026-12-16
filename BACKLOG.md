@@ -20,7 +20,12 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 ## Next
 
 - ~~**Screen questions on uncertain transcripts.**~~ Natural mode now routes low-confidence control questions through the page reader’s `controls` pass (`pageReaderWanted` in `src/page-reader.mjs`, `src/ask.mjs`). Uncertain “read more” and full-page reads still wait for a clearer line.
-- **Named control explain-back.** Listing button names helps; a follow-up like “what does the Save button do?” could read the control’s name and role locally without vision.
+- ~~**Named control explain-back.**~~ Phrases like “what does the Save button do?” or “what is the Help link?” call a local `control` UIA describe pass and speak the matched accessible name and role (`src/page-reader.mjs`, `native/Desktop.cs`, `test/local-voice.test.mjs`). Generic “this button” questions still list controls; semantics beyond name and role still need OpenAI or README explain-back.
+
+## Next
+
+- **Follow-up after a control list.** After “what can I click here?”, a line like “tell me about Save” or “the second one” could bind to the last controls pass without re-scanning the whole page.
+- **Named control on uncertain short labels.** One-word names under four characters still need an exact UIA match; partial names could fall back to listing when confidence is low.
 
 ## Checked, 2026-12-16
 

@@ -240,6 +240,46 @@ static partial class Desktop {
         if(hwnd!=GetForegroundWindow() || Value(doc)!=url) return "changed";
         return "page "+String.Join(" · ",pieces);
     }
+    static bool RoleHintMatches(ControlType type,string hint){
+        hint=Norm(hint);
+        if(hint=="" || hint=="control") return true;
+        if(hint=="button") return type==ControlType.Button || type==ControlType.CheckBox || type==ControlType.RadioButton;
+        if(hint=="link") return type==ControlType.Hyperlink;
+        if(hint=="tab") return type==ControlType.TabItem;
+        return true;
+    }
+    static string DescribeControl(IntPtr hwnd,AutomationElement root,string label,string roleHint){
+        if(!InChrome(root)) return "browser";
+        var doc=root.FindFirst(TreeScope.Descendants,Role(ControlType.Document));
+        if(doc==null) return "missing";
+        string url=Value(doc);
+        var visible=doc.Current.BoundingRectangle;
+        string target=Norm(label);
+        if(target.Length==0) return "missing";
+        var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.CheckBox,
+            ControlType.RadioButton,ControlType.MenuItem,ControlType.TabItem};
+        var filter=new OrCondition(types.Select(t=>(Condition)Role(t)).ToArray());
+        var matches=new List<AutomationElement>();
+        var prefixes=new List<AutomationElement>();
+        foreach(AutomationElement el in doc.FindAll(TreeScope.Descendants,filter)){
+            if(el.Current.IsOffscreen || el.Current.IsPassword || !visible.IntersectsWith(el.Current.BoundingRectangle)) continue;
+            if(!RoleHintMatches(el.Current.ControlType,roleHint)) continue;
+            string name=Norm(el.Current.Name);
+            if(name==target) matches.Add(el);
+            else if(target.Length>=4 && name.StartsWith(target+" ")) prefixes.Add(el);
+            if(matches.Count>1) return "ambiguous";
+        }
+        if(matches.Count==0) matches=prefixes;
+        if(matches.Count==0) return "missing";
+        if(matches.Count>1) return "ambiguous";
+        if(hwnd!=GetForegroundWindow() || Value(doc)!=url) return "changed";
+        var current=matches[0].Current;
+        string spoken=Regex.Replace(current.LocalizedControlType??"","\\s+"," ").Trim().ToLowerInvariant();
+        if(spoken=="") spoken=current.ControlType.ProgrammaticName.ToLowerInvariant();
+        string display=Regex.Replace(current.Name??"","\\s+"," ").Trim();
+        if(display=="") return "missing";
+        return "control "+spoken+"|"+display;
+    }
     static string Video(IntPtr hwnd,AutomationElement root,int index,bool inspect,IntPtr focus,string page=null){
         if(index<0 || index>=10) return "invalid";
         var clock=Stopwatch.StartNew();
@@ -308,6 +348,10 @@ static partial class Desktop {
                 if(textResult.Trim()!="page" || retry==5) return textResult;
                 System.Threading.Thread.Sleep(140);
             }
+        }
+        if(cmd=="control"){
+            string roleHint=args.Length>3?args[3]:"";
+            return DescribeControl(hwnd,root,text.Trim(),roleHint);
         }
         if(cmd=="title") return VideoTitle(hwnd,root,text.Trim(),null);
         if(cmd=="confirmtitle" && args.Length==4) return VideoTitle(hwnd,root,text.Trim(),args[3]);
