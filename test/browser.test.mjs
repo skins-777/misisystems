@@ -57,6 +57,20 @@ test('alternative transcript needs same-window confirmation and a missing time g
   d.respond('three minutes fifteen seconds','4');
   assert.deepEqual(actions,[{kind:'switchtab',tab:'previous'},{kind:'seek',seconds:195,relative:false}]);
 });
+test('tab confirmation accepts the other tab as a same-window correction',()=>{
+  const actions=[];
+  const d=browserDialogue({say(){},execute:r=>actions.push(r)});
+  d.respond('switch to the third tab','7',{alternative:true});
+  assert.deepEqual(actions,[]);
+  d.respond('the other tab','7');
+  assert.deepEqual(actions,[{kind:'switchtab',tab:'next'}]);
+  d.respond('go to the next tab','7',{alternative:true});
+  d.respond('no that tab','7');
+  assert.deepEqual(actions,[{kind:'switchtab',tab:'next'},{kind:'switchtab',tab:'previous'}]);
+  d.respond('open a new tab','7',{alternative:true});
+  d.respond('the other one','7');
+  assert.deepEqual(actions,[{kind:'switchtab',tab:'next'},{kind:'switchtab',tab:'previous'},{kind:'switchtab',tab:'next'}]);
+});
 test('tab lesson is bounded and requires observation, same-window approval and an explicit teaching phrase',async()=>{
   let count=0;
   const learned=[],say=[];

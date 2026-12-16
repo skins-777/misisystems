@@ -74,6 +74,18 @@ export function browserDialogue({controls,say,teach,execute,pause=wait}){
       else execute(last.request,hwnd);
       return true;
     }
+    const tabCorrection=/^(?:no,? )?(?:(?:not|wrong) )?that tab|(?:the )?other(?: tab| one)?|a different tab$/.test(text);
+    if(tabCorrection && last?.request && last.hwnd===hwnd && !uncertain && !last.time){
+      const flip=tab=>tab==='next'?'previous':tab==='previous'||tab==='last'?'next':'next';
+      if(last.request.kind==='switchtab'){
+        execute({kind:'switchtab',tab:flip(last.request.tab)},hwnd);
+        return true;
+      }
+      if(last.request.kind==='newtab'){
+        execute({kind:'switchtab',tab:'next'},hwnd);
+        return true;
+      }
+    }
     if(last?.time && !uncertain && last.hwnd===hwnd){
       const seconds=duration(text);
       if(seconds!==null && seconds<=86400){
