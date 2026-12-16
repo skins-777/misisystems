@@ -2,13 +2,20 @@
 
 Ordered by impact. Verify an item before changing code. Do not widen a pull request to the next item.
 
-1. ~~**Conversation memory is partial.**~~ Idle timeout dismisses the pointer UI without clearing locate context, keeps `heard` and open browser confirmations, and leaves video-dialogue state until its own fifteen-second hold expires. `lastAction` still powers repeats and post-completion tab, video, and seek corrections. Explicit sleep, pause, and blocked paths still fully reset voice context.
+1. ~~**Page read position survives listening idle.**~~ Listening idle no longer calls `reader.reset()`, so “read more” still works after the fifteen-second timeout when Chrome stays on the same window. Explicit sleep, pause, and blocked paths still clear page progress with the rest of voice context.
 
-2. ~~**Short confirmation window after idle.**~~ Pointer confirmation now matches the fifteen-second listening idle, hides on idle without dropping a pending yes, and refreshes while speech keeps the turn open. Video dialogue holds refresh on the same cadence and stop their expiry timer on idle dismiss without clearing the question.
+2. ~~**Conversation memory is partial.**~~ Idle timeout dismisses the pointer UI without clearing locate context, keeps `heard` and open browser confirmations, and leaves video-dialogue state until its own fifteen-second hold expires. `lastAction` still powers repeats and post-completion tab, video, and seek corrections. Explicit sleep, pause, and blocked paths still fully reset voice context.
 
-3. ~~**Open-ended questions fall through to unknown.**~~ Voice now routes "explain this code" and related phrases to the local Git diff walkthrough (spoken explanation, same step cycle as Ctrl+Alt+M). Weather, time, and joke questions get a clear decline. Arbitrary screen questions still need OpenAI or a future local path; README explain-back for editor UI is unchanged.
+3. ~~**Short confirmation window after idle.**~~ Pointer confirmation now matches the fifteen-second listening idle, hides on idle without dropping a pending yes, and refreshes while speech keeps the turn open. Video dialogue holds refresh on the same cadence and stop their expiry timer on idle dismiss without clearing the question.
 
-4. ~~**Speech routing scores are outside CI.**~~ The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
+4. ~~**Open-ended questions fall through to unknown.**~~ Voice now routes "explain this code" and related phrases to the local Git diff walkthrough (spoken explanation, same step cycle as Ctrl+Alt+M). Weather, time, and joke questions get a clear decline. Arbitrary screen questions still need OpenAI or a future local path; README explain-back for editor UI is unchanged.
+
+5. ~~**Speech routing scores are outside CI.**~~
+
+## Next
+
+- **Page-reader phrases.** Add common continuations such as “keep going” and “go on” beside “read more”, with the same window guardrails.
+- **Open screen questions without OpenAI.** README explain-back and page reader cover some cases; arbitrary “what does this button do?” in natural mode still misses without the vision path. The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
 
 ## Checked, 2026-12-16
 
