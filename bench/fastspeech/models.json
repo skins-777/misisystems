@@ -1,0 +1,100 @@
+{
+  "format": "fastspeech-models-v1",
+  "description": "Full-bench decoders only; CI uses --ci (Vosk small). Weights download via install-deps.mjs.",
+  "models": [
+    {
+      "id": "vosk",
+      "label": "Vosk small en-US 0.15",
+      "license": "Apache-2.0",
+      "runtime": "Vosk Kaldi (Python); MisoVoice.exe on Windows",
+      "sizeOnDiskMb": 40,
+      "decoder": "vosk",
+      "modelSubdir": "vosk/vosk-model-small-en-us-0.15"
+    },
+    {
+      "id": "vosk-22",
+      "label": "Vosk en-US 0.22 lgraph",
+      "license": "Apache-2.0",
+      "runtime": "Vosk Kaldi (Python)",
+      "sizeOnDiskMb": 128,
+      "decoder": "vosk",
+      "modelSubdir": "vosk/vosk-model-en-us-0.22-lgraph"
+    },
+    {
+      "id": "whisper-tiny",
+      "label": "whisper.cpp tiny.en",
+      "license": "MIT",
+      "runtime": "whisper.cpp b5907 CPU",
+      "sizeOnDiskMb": 75,
+      "decoder": "whisper",
+      "whisperFile": "ggml-tiny.en.bin"
+    },
+    {
+      "id": "whisper-base",
+      "label": "whisper.cpp base.en",
+      "license": "MIT",
+      "runtime": "whisper.cpp b5907 CPU",
+      "sizeOnDiskMb": 142,
+      "decoder": "whisper",
+      "whisperFile": "ggml-base.en.bin"
+    },
+    {
+      "id": "whisper-small",
+      "label": "whisper.cpp small.en",
+      "license": "MIT",
+      "runtime": "whisper.cpp b5907 CPU",
+      "sizeOnDiskMb": 466,
+      "decoder": "whisper",
+      "whisperFile": "ggml-small.en.bin"
+    },
+    {
+      "id": "whisper-turbo-q5",
+      "label": "whisper.cpp large-v3-turbo q5_0",
+      "license": "MIT",
+      "runtime": "whisper.cpp b5907 CPU",
+      "sizeOnDiskMb": 548,
+      "decoder": "whisper",
+      "whisperFile": "ggml-large-v3-turbo-q5_0.bin"
+    },
+    {
+      "id": "sherpa-parakeet-110m",
+      "label": "Parakeet TDT-CTC 110M int8",
+      "license": "CC-BY-4.0",
+      "runtime": "sherpa-onnx (ONNX Runtime CPU)",
+      "sizeOnDiskMb": 99,
+      "decoder": "sherpa",
+      "sherpaMode": "nemo_ctc",
+      "modelSubdir": "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8"
+    },
+    {
+      "id": "sherpa-parakeet-06b",
+      "label": "Parakeet TDT 0.6B v2 int8",
+      "license": "CC-BY-4.0",
+      "runtime": "sherpa-onnx (ONNX Runtime CPU)",
+      "sizeOnDiskMb": 460,
+      "decoder": "sherpa",
+      "sherpaMode": "transducer",
+      "modelSubdir": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+    },
+    {
+      "id": "sherpa-moonshine-tiny",
+      "label": "Moonshine Tiny en quantized",
+      "license": "MIT",
+      "runtime": "sherpa-onnx Moonshine v2 (.ort)",
+      "sizeOnDiskMb": 29,
+      "decoder": "sherpa",
+      "sherpaMode": "moonshine_v2",
+      "modelSubdir": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27"
+    },
+    {
+      "id": "sherpa-zipformer-stream-20m",
+      "label": "Zipformer en 20M streaming int8",
+      "license": "Apache-2.0",
+      "runtime": "sherpa-onnx online transducer",
+      "sizeOnDiskMb": 122,
+      "decoder": "sherpa",
+      "sherpaMode": "online_zipformer",
+      "modelSubdir": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17"
+    }
+  ]
+}

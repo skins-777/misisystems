@@ -4,13 +4,15 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 ## Fast speech
 
-One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng tiers + `routeSpeechResult` routing). Audio and weights stay out of git.
+One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng tiers + `routeSpeechResult` routing). Audio and weights stay out of git. Full ASR matrix: `node bench/fastspeech/install-deps.mjs --full`, then `node bench/fastspeech/run.mjs` (not CI).
 
-1. **Vosk grammar for natural commands.** Command list with `[unk]` for natural-mode phrases, scored on the fastspeech benchmark (WER + routing at 1.25×–1.75× without regressing 1.0×).
-2. **whisper.cpp tiny.en q8_0 second listen.** Compare against base.en on the same benchmark; CPU-only, pinned sha256 like `install-deps.mjs`.
-3. **Synthetic training audio generator.** Piper TTS, several voices, 1.2–1.8× speed; output under `.cache/` or `private/`, not committed.
-4. **tiny.en fine-tune on fast speech.** Synthetic + licensed (`manifest-licensed.json`) + `private/` recordings, hard-example mining; training off CI; release assets fetched by sha256 like MiniLM.
-5. **Loop rule for speech model changes.** A model swap must beat held-out WER and routing on fast tiers without regressing 1.0×, or the change is reverted (document in IMPROVE.md / gate when wired).
+1. **Sherpa-ONNX Parakeet TDT 0.6B v2 int8 as optional second listen.** Best fast-tier command routing in the 2026-12-16 matrix while staying under ~350 ms median at 1.0× on this CPU; wire through sherpa-onnx C# or a small Python sidecar, pinned in `install-deps.mjs --full`.
+2. **Moonshine Tiny (sherpa-onnx ORT) under ~30 MB.** Sub-100 ms median here; weaker than Parakeet at 1.25×–1.75× but smallest strong decoder — compare before shipping both.
+3. **Vosk grammar for natural commands.** Keep the live `MisoVoice.exe` path; grammar + `[unk]` may recover routing without swapping the live decoder.
+4. **whisper.cpp small.en second listen.** Lowest WER among whisper.cpp models in the matrix; ~1.9 s median per utterance on this CPU (borderline for a second pass).
+5. **Synthetic training audio generator.** Piper TTS, several voices, 1.2–1.8× speed; output under `.cache/` or `private/`, not committed.
+6. **Fine-tune on fast speech (Parakeet 0.6B or whisper-small).** Worth it: even the best decoders still drop routing and WER at 1.75× (see survey); train on synthetic + licensed + `private/` with routing-aware loss or hard-example mining; weights off CI, sha256 release like MiniLM.
+7. **Loop rule for speech model changes.** A model swap must beat held-out WER and routing on fast tiers without regressing 1.0×, or the change is reverted (document in IMPROVE.md / gate when wired).
 
 ## Next
 
@@ -63,6 +65,54 @@ Kinglet is two models: a 23M model that decides when there is enough to act, and
 The author's figure, not measured here: 87% of 356 commands on screens the model was not trained on. The program itself is an Apple Silicon Mac app (Accessibility, microphone, screen recording). Mochi acts through Windows UI Automation. Kinglet chooses among candidates. It does not write the free-form screen explanation the OpenAI path returns, so it does not replace "what will this button do?".
 
 When the weights are public, the license is accepted, and a Windows build exists: download them into `out/` with the published sha256, the same way MiniLM is installed, and try them only as a chooser in front of the existing confirm-before-click path. No spike until those three are true. A 2B checkpoint does not belong in git.
+
+### Open-source ASR survey + fastspeech matrix, 2026-12-16
+
+**Leaderboard context (not this bench):** On the [Hugging Face Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open-asr-leaderboard), English leaders for clean broadcast speech include **NVIDIA Parakeet TDT 0.6B v3** (~6% avg WER, CC-BY-4.0), **Parakeet TDT-CTC 110M** (fast, smaller), and **distil-whisper / lite-whisper** variants (MIT/Apache, ~0.2–0.8B). Those numbers are LibriSpeech/GigaSpeech-class test sets at realtime factors on GPU-class harnesses — not Mochi’s sixteen espeak command phrases at 1.5×–1.75×.
+
+**Windows-local candidates (license, typical disk, runtime):**
+
+| Family | Size (order of magnitude) | License | Local runtime on Windows CPU |
+| --- | ---: | --- | --- |
+| Vosk small / 0.22 lgraph | 40–130 MB | Apache-2.0 | Kaldi inside `MisoVoice.exe` today |
+| whisper.cpp tiny/base/small/large-v3-turbo q5 | 75–550 MB | MIT | `whisper-cli` / existing `scripts/install-whisper.ps1` |
+| Moonshine Tiny/Base ONNX | 30–100 MB (quantized) | MIT | ONNX via sherpa-onnx or `useful-sensors/moonshine` |
+| NVIDIA Parakeet (CTC/TDT) int8 | 100–500 MB | CC-BY-4.0 | sherpa-onnx (C#/Python); Nemo native is heavier |
+| sherpa-onnx Zipformer streaming en | 100–300 MB | Apache-2.0 | OnlineRecognizer; int8 CPU |
+| distil-whisper small/large | 200–800 MB | MIT | Hugging Face / ONNX — **not** in whisper.cpp (not benched here) |
+| Kyutai STT (Dec 2025) | varies | Apache-2.0 | Rust streaming stack — **not benched** (no stable Windows CPU path in this spike) |
+| Earlybird 29M | ~100 MB | MIT weights | PyTorch; already scored in this file — behind Vosk on routing |
+
+**Measured on `bench/fastspeech/`** (espeak-ng en-US 150 wpm, sox tempo tiers, `routeSpeechResult()`; Vosk open recognizer + 0.60 mean-word `unclear`; whisper.cpp b5907 CPU 4 threads; sherpa-onnx pip + ORT CPU). Machine: 4 vCPU Intel Xeon, ~16 GB RAM, no GPU. Install: `node bench/fastspeech/install-deps.mjs --full`.
+
+| Decoder | MB | License | 1.0× WER | 1.0× rout | 1.25× WER | 1.25× rout | 1.5× WER | 1.5× rout | 1.75× WER | 1.75× rout | 1.0× med ms |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vosk small | 40 | Apache-2.0 | 16.1% | 8/16 | 29.1% | 6/16 | 45.9% | 2/16 | 44.5% | 3/16 | 775 |
+| Vosk 0.22 lgraph | 128 | Apache-2.0 | 21.7% | 6/16 | 38.9% | 3/16 | 59.0% | 1/16 | 61.9% | 2/16 | 6419 |
+| whisper.cpp tiny.en | 75 | MIT | 24.8% | 10/16 | 21.1% | 11/16 | 26.9% | 9/16 | 34.4% | 7/16 | 326 |
+| whisper.cpp base.en | 142 | MIT | 15.9% | 12/16 | 18.9% | 10/16 | 27.9% | 6/16 | 28.6% | 9/16 | 564 |
+| whisper.cpp small.en | 466 | MIT | 9.2% | 12/16 | 8.6% | 12/16 | 14.6% | 11/16 | 18.2% | 9/16 | 1893 |
+| whisper large-v3-turbo q5 | 548 | MIT | 9.2% | 12/16 | 8.3% | 13/16 | 11.4% | 12/16 | 16.7% | 12/16 | 17952 |
+| Parakeet 110M int8 | 99 | CC-BY-4.0 | 24.9% | 7/16 | 25.6% | 6/16 | 35.0% | 5/16 | 37.1% | 4/16 | 83 |
+| Parakeet TDT 0.6B v2 int8 | 460 | CC-BY-4.0 | 11.4% | 13/16 | 11.4% | 13/16 | 11.7% | 11/16 | 43.9% | 11/16 | 349 |
+| Moonshine Tiny quant | 29 | MIT | 19.2% | 9/16 | 29.7% | 5/16 | 42.3% | 7/16 | 34.1% | 7/16 | 64 |
+| Zipformer stream 20M int8 | 122 | Apache-2.0 | 87.3% | 1/16 | 87.3% | 1/16 | 91.8% | 1/16 | 92.8% | 0/16 | 208 |
+
+**Not run in matrix:** distil-whisper (no whisper.cpp build); Kyutai STT (no Windows CPU decoder wired).
+
+**Recommendations**
+
+- **Best under ~100 MB:** **Moonshine Tiny (quantized, ~29 MB)** — fastest median latency and better 1.0× routing than Parakeet 110M, but both beat Vosk small on routing only when you ignore Vosk’s `unclear` gate (whisper/sherpa rows always emit `speech …`).
+- **Best overall on CPU with median under ~1 s:** **whisper.cpp tiny.en** (326 ms, 10/16 routed at 1.0×, holds 7/16 at 1.75×) or **Parakeet 0.6B v2 int8** (349 ms, **13/16 at 1.0×–1.25×**, **11/16 at 1.5×–1.75×** with rising WER at 1.75×). **small.en** wins WER but ~1.9 s median. **large-v3-turbo q5** matches **small.en** WER/routing on this bench (e.g. 12/16 at 1.75×, 16.7% WER) but **~18 s median per clip** on this CPU — offline second-pass only.
+- **Fine-tuning:** **Yes, still worth it** for the fast tiers. The gap at **1.5×/1.75×** remains large for Vosk and Moonshine; Parakeet 0.6B keeps routing count but **WER spikes at 1.75×** (43.9%), so text is often wrong even when a route matches. Target **Parakeet 0.6B** or **whisper-small** with phrase-aware fine-tuning on espeak/Piper fast speech plus real `private/` clips.
+- **Good enough without fine-tuning?** **Parakeet 0.6B int8** is the only decoder tested here that is close on **routing** at 1.5×–1.75× without abandoning sub-second latency; it is not “done” for natural Mochi phrases until WER at 1.75× improves. Keeping **Vosk small live + Parakeet second listen** is the pragmatic stack.
+
+**Windows integration**
+
+- **Vosk:** already in `native/` / `MisoVoice.exe`; larger 0.22 model is a drop-in path + grammar (but 0.22 was slower and worse than small on this bench).
+- **whisper.cpp:** `scripts/install-whisper.ps1`, `src/second-listen.mjs` — extend hashes for `ggml-small.en.bin` / turbo if product accepts latency.
+- **sherpa-onnx:** official [C# API](https://k2-fsa.github.io/sherpa/onnx/csharp-api/index.html) and CPU NuGet-style builds; ship Parakeet/Moonshine weights beside Vosk under `out/` with sha256 install, spawn recognizer in the voice helper or a second executable like the whisper pass.
+- **Moonshine:** same sherpa-onnx path (ORT models in `asr-models` release).
 
 ### Fast speech benchmark baseline, 2026-12-16
 

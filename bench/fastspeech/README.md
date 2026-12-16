@@ -23,11 +23,15 @@ Outputs live under `generated/` (not committed).
 ## Quick start
 
 ```bash
-node bench/fastspeech/install-deps.mjs   # .cache/: Vosk small, whisper.cpp CPU, tiny.en + base.en
-node bench/fastspeech/generate.mjs         # generated/speed-*x/phrase-*.pcm
-node bench/fastspeech/run.mjs              # full baseline table → generated/results.json
-node bench/fastspeech/run.mjs --ci         # 1.0× only, Vosk small (for CI)
+node bench/fastspeech/install-deps.mjs       # CI baseline weights (Vosk small + whisper tiny/base)
+node bench/fastspeech/install-deps.mjs --full  # + Vosk 0.22, whisper small/turbo q5, sherpa-onnx matrix
+node bench/fastspeech/generate.mjs             # generated/speed-*x/phrase-*.pcm (needs espeak-ng + sox)
+node bench/fastspeech/run.mjs                  # all models in models.json → generated/results.json
+node bench/fastspeech/run.mjs --ci             # 1.0× only, Vosk small (for CI)
+node bench/fastspeech/run.mjs --models vosk,whisper-tiny,sherpa-moonshine-tiny
 ```
+
+Decoder catalog (license, on-disk size, runtime) lives in `models.json`. Sherpa decoders use `decode-sherpa.py` (pip: `sherpa-onnx`, `onnxruntime`).
 
 Windows can use the same scripts; `install-deps.mjs` pulls the pinned whisper-bin-x64 zip. Vosk decode uses Python on Linux/macOS CI; on Windows use Python or compare against `MisoVoice-test.exe natural` manually.
 
@@ -39,5 +43,6 @@ See `private/README.md`. The directory is reserved for local recordings only.
 
 | Decoder | Location |
 | --- | --- |
-| Vosk small en-US | `.cache/vosk/` — hash pinned like `scripts/install-vosk.ps1` |
-| whisper.cpp tiny.en / base.en | `.cache/whisper/` — hashes pinned in `install-deps.mjs` |
+| Vosk small / 0.22 lgraph | `.cache/vosk/` — hashes in `install-deps.mjs` |
+| whisper.cpp GGML | `.cache/whisper/` — tiny.en, base.en (CI); small.en, large-v3-turbo q5 (`--full`) |
+| sherpa-onnx ONNX / ORT | `.cache/sherpa-onnx-*` — Parakeet, Moonshine, Zipformer (`--full`) |
