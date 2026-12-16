@@ -86,6 +86,7 @@ for(const [expected,phrases] of holdout) for(const phrase of phrases){
   if(predictions.candidate!==expected) misses.push({phrase,expected});
 }
 console.log('Examples',candidate.examples,'Held out',seen.size-data.length,scores,'Misses',misses);
+console.log('GATE '+JSON.stringify({navigation:scores.installed??scores.candidate}));
 for(const comparison of Object.values(scores)){
   assert.ok(scores.candidate.hits>=comparison.hits && scores.candidate.falsePrompts<=comparison.falsePrompts);
 }

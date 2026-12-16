@@ -14,7 +14,8 @@
     "practice": "node scripts/practice-navigation.mjs",
     "train:local": "node scripts/train-seek.mjs && node scripts/train-web.mjs && node scripts/practice-navigation.mjs --train && node scripts/evaluate-seek.mjs && node --test test/*.test.mjs",
     "check:speech": "pwsh -NoProfile -File scripts/voice-speeds.ps1 && node scripts/compare-speed.mjs",
-    "smoke": "electron . --smoke"
+    "smoke": "electron . --smoke",
+    "gate": "node scripts/gate.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "1.22.0",

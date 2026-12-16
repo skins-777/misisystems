@@ -20,5 +20,7 @@ for(const {text,expected} of cases){
     console.log(text,expected,'=>',result);
   }
 }
-console.log({total:cases.length,direct,correct,wrongActions,wrongQuestions});
+const seek={total:cases.length,direct,correct,wrongActions,wrongQuestions};
+console.log(seek);
+console.log('GATE '+JSON.stringify({seek}));
 if(wrongActions || correct<direct) process.exitCode=1;
