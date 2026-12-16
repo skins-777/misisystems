@@ -31,7 +31,7 @@ function pageReadStart(text){
 }
 
 function readMorePhrase(text){
-  return /^(?:read more|keep reading|continue reading|next part|keep going|go on)$/.test(text);
+  return /^(?:read more|read the rest|read on|keep reading|continue reading|next part|keep going|go on)$/.test(text);
 }
 
 const ordinals='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ');

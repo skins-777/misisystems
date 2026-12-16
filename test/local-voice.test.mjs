@@ -40,6 +40,19 @@ test('visible page text stays display-only, scoped to the current page and windo
   assert.deepEqual(calls.map(([name])=>name),['read','read','read','read','read','controls']);
 });
 
+test('read on and read the rest continue chunked reading like read more',async()=>{
+  const page=`page ${Array.from({length:30},(_,i)=>`part${i}`).join(' ')}`;
+  const reader=pageReader(async()=>page);
+  const read=text=>reader.read(text,'42',()=>true);
+  let prev=await read('read this page');
+  for(const phrase of ['read on','read the rest']){
+    const next=await read(phrase);
+    assert.ok(next && next!==prev,phrase);
+    assert.doesNotMatch(next,/Say/);
+    prev=next;
+  }
+});
+
 test('on-page control listing accepts natural what-are-the-buttons phrasing',()=>{
   for(const phrase of [
     'what buttons are on this page',
@@ -64,8 +77,12 @@ test('uncertain speech still lists on-screen controls for element questions',()=
     assert.ok(pageReaderWanted(phrase,true),phrase);
   }
   assert.equal(pageReaderWanted('read more',true),false);
+  assert.equal(pageReaderWanted('read on',true),false);
+  assert.equal(pageReaderWanted('read the rest',true),false);
   assert.equal(pageReaderWanted('read this page',true),false);
   assert.ok(pageReaderWanted('read this page',false));
+  assert.ok(pageReaderWanted('read on',false));
+  assert.ok(pageReaderWanted('read the rest',false));
 });
 
 test('named control questions ask for a single on-screen role and label',()=>{
