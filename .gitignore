@@ -4,3 +4,7 @@ logs/
 *.log
 .env
 .env.*
+bench/fastspeech/.cache/
+bench/fastspeech/generated/
+bench/fastspeech/private/*
+!bench/fastspeech/private/README.md

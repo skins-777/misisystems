@@ -1,0 +1,111 @@
+{
+  "description": "Speech-score phrase set from test/long-speech.ps1. Sixteen phrases; pipe marks a clause pause like the PowerShell fixture.",
+  "expectedRoutes": [
+    "newtab",
+    "new tab",
+    "to 150",
+    "account center",
+    "by 30",
+    "by -10",
+    "to 83",
+    "top right",
+    "newtab",
+    "next",
+    "first account",
+    "to 0",
+    "previous",
+    "none",
+    "watch me",
+    "yes and learn that"
+  ],
+  "phrases": [
+    {
+      "id": 0,
+      "clauses": ["can you please open", "a new tab in google chrome"],
+      "reference": "can you please open a new tab in google chrome"
+    },
+    {
+      "id": 1,
+      "clauses": ["click on the plus sign", "at the top of the screen"],
+      "reference": "click on the plus sign at the top of the screen"
+    },
+    {
+      "id": 2,
+      "clauses": ["could you skip to", "two minutes and thirty seconds"],
+      "reference": "could you skip to two minutes and thirty seconds"
+    },
+    {
+      "id": 3,
+      "clauses": ["can you click on my account", "in the middle of the screen"],
+      "reference": "can you click on my account in the middle of the screen"
+    },
+    {
+      "id": 4,
+      "clauses": ["skip forward", "thirty seconds"],
+      "reference": "skip forward thirty seconds"
+    },
+    {
+      "id": 5,
+      "clauses": ["go back", "ten seconds"],
+      "reference": "go back ten seconds"
+    },
+    {
+      "id": 6,
+      "clauses": ["jump to one twenty three"],
+      "reference": "jump to one twenty three"
+    },
+    {
+      "id": 7,
+      "clauses": ["move to the top right corner"],
+      "reference": "move to the top right corner"
+    },
+    {
+      "id": 8,
+      "clauses": ["open a new tab"],
+      "reference": "open a new tab"
+    },
+    {
+      "id": 9,
+      "clauses": ["switch to the next tab"],
+      "reference": "switch to the next tab"
+    },
+    {
+      "id": 10,
+      "clauses": ["click the first account"],
+      "reference": "click the first account"
+    },
+    {
+      "id": 11,
+      "clauses": ["skip to the beginning of the video"],
+      "reference": "skip to the beginning of the video"
+    },
+    {
+      "id": 12,
+      "clauses": ["go to the previous tab"],
+      "reference": "go to the previous tab"
+    },
+    {
+      "id": 13,
+      "clauses": ["please do not open", "a new tab"],
+      "reference": "please do not open a new tab"
+    },
+    {
+      "id": 14,
+      "clauses": ["watch me"],
+      "reference": "watch me"
+    },
+    {
+      "id": 15,
+      "clauses": ["yes and learn that"],
+      "reference": "yes and learn that"
+    }
+  ],
+  "speedTiers": [1, 1.25, 1.5, 1.75],
+  "timing": {
+    "leadBytes": 8000,
+    "clausePauseBytes": 28800,
+    "tailBytes": 54400,
+    "sampleRate": 16000,
+    "baseWordsPerMinute": 150
+  }
+}

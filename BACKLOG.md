@@ -2,6 +2,18 @@
 
 Ordered by impact. Verify an item before changing code. Do not widen a pull request to the next item.
 
+## Fast speech
+
+One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng tiers + `routeSpeechResult` routing). Audio and weights stay out of git.
+
+1. **Vosk grammar for natural commands.** Command list with `[unk]` for natural-mode phrases, scored on the fastspeech benchmark (WER + routing at 1.25×–1.75× without regressing 1.0×).
+2. **whisper.cpp tiny.en q8_0 second listen.** Compare against base.en on the same benchmark; CPU-only, pinned sha256 like `install-deps.mjs`.
+3. **Synthetic training audio generator.** Piper TTS, several voices, 1.2–1.8× speed; output under `.cache/` or `private/`, not committed.
+4. **tiny.en fine-tune on fast speech.** Synthetic + licensed (`manifest-licensed.json`) + `private/` recordings, hard-example mining; training off CI; release assets fetched by sha256 like MiniLM.
+5. **Loop rule for speech model changes.** A model swap must beat held-out WER and routing on fast tiers without regressing 1.0×, or the change is reverted (document in IMPROVE.md / gate when wired).
+
+## Next
+
 1. ~~**Page read position survives listening idle.**~~ Listening idle no longer calls `reader.reset()`, so “read more” still works after the fifteen-second timeout when Chrome stays on the same window. Explicit sleep, pause, and blocked paths still clear page progress with the rest of voice context.
 
 2. ~~**Conversation memory is partial.**~~ Idle timeout dismisses the pointer UI without clearing locate context, keeps `heard` and open browser confirmations, and leaves video-dialogue state until its own fifteen-second hold expires. `lastAction` still powers repeats and post-completion tab, video, and seek corrections. Explicit sleep, pause, and blocked paths still fully reset voice context.
@@ -51,3 +63,15 @@ Kinglet is two models: a 23M model that decides when there is enough to act, and
 The author's figure, not measured here: 87% of 356 commands on screens the model was not trained on. The program itself is an Apple Silicon Mac app (Accessibility, microphone, screen recording). Mochi acts through Windows UI Automation. Kinglet chooses among candidates. It does not write the free-form screen explanation the OpenAI path returns, so it does not replace "what will this button do?".
 
 When the weights are public, the license is accepted, and a Windows build exists: download them into `out/` with the published sha256, the same way MiniLM is installed, and try them only as a chooser in front of the existing confirm-before-click path. No spike until those three are true. A 2B checkpoint does not belong in git.
+
+### Fast speech benchmark baseline, 2026-12-16
+
+Sixteen speech-score phrases (`test/long-speech.ps1`), espeak-ng en-US at 150 wpm with the fixture silences, then sox tempo for **1.25×**, **1.5×**, and **1.75×**. **Vosk** is `vosk-model-small-en-us-0.15` with an **open recognizer** and natural-mode `unclear` when mean word confidence is below 0.60 (`bench/fastspeech/decode-vosk.py`). **Whisper** is whisper.cpp **b5907** CPU on Ubuntu, four threads. Routing uses `routeSpeechResult()` with the expectations in `bench/fastspeech/phrases.json`. Machine: 4 vCPU Intel Xeon, no GPU, about 16 GB RAM.
+
+| Decoder | 1.0× WER | 1.0× routed | 1.25× WER | 1.25× routed | 1.5× WER | 1.5× routed | 1.75× WER | 1.75× routed | 1.0× median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vosk small | 20.8% | 7 / 16 | 30.2% | 5 / 16 | 42.6% | 3 / 16 | 43.0% | 3 / 16 | 742 |
+| Whisper tiny.en | 24.8% | 10 / 16 | 15.7% | 12 / 16 | 27.2% | 10 / 16 | 33.1% | 7 / 16 | 317 |
+| Whisper base.en | 15.9% | 12 / 16 | 18.7% | 10 / 16 | 27.9% | 8 / 16 | 35.1% | 8 / 16 | 632 |
+
+Full local run: `node bench/fastspeech/run.mjs` (~109 s for 64 clips × three decoders). CI runs `node bench/fastspeech/run.mjs --ci` (1.0×, Vosk only, ~14 s decode after deps).
