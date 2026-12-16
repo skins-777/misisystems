@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { assertCiBaseline, loadCiBaseline } from './ci-baseline.mjs';
+import { ciVoskTier1Score, fastspeechGateLine } from './gate-metrics.mjs';
 import { scoreByTier } from './score.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -158,15 +159,8 @@ if (ci) {
     throw new Error(`CI run missing ${baseline.model} scores for tier ${baseline.tier}×`);
   }
   assertCiBaseline(tierScore, baseline);
-  console.log(`GATE ${JSON.stringify({
-    fastspeech: {
-      model: baseline.model,
-      tier: baseline.tier,
-      routed: tierScore.routed,
-      total: tierScore.count,
-      meanWer: Number(tierScore.meanWer.toFixed(4))
-    }
-  })}`);
+  const score = ciVoskTier1Score(byModel, baseline.model);
+  if (score) console.log(fastspeechGateLine(score));
 }
 
 function rowFromDecode(clip, d) {

@@ -14,7 +14,7 @@ Future agents improve Mochi one pull request at a time. The loop is mechanical: 
 - No new network calls or data collection without Gio's approval. Do not add telemetry, remote logging, or a new hosted model.
 - Prefer small local models and deterministic rules. MiniLM heads in `src/*-head.json`, regex parsers, and the existing local speech helpers come before any new service.
 - Keep `BACKLOG.md` ordered by impact. When a change starts, say which item it addresses. Add newly found work to the list instead of widening the pull request.
-- **Speech decoder changes:** A live-model swap or a new second listen must beat held-out routing and WER on `bench/fastspeech/` fast tiers (1.25×–1.75×) on Gio's machine without regressing 1.0×. CI enforces the committed floor in `bench/fastspeech/ci-baseline.json` via `node bench/fastspeech/run.mjs --ci` (Vosk small, open recognizer). Lowering `minRouted` or raising `maxMeanWer` belongs only in a pull request that ships the new decoder and shows the full matrix in the description. The gate table does not yet compare fastspeech; the headless CI job is the check.
+- **Speech decoder changes:** A live-model swap or a new second listen must beat held-out routing and WER on `bench/fastspeech/` fast tiers (1.25×–1.75×) on Gio's machine without regressing 1.0×. CI enforces the committed floor in `bench/fastspeech/ci-baseline.json` via `node bench/fastspeech/run.mjs --ci` (Vosk small, open recognizer). The gate compares the same run's routing, wrong-route count, and mean WER between `origin/main` and the pull request head. Lowering `minRouted` or raising `maxMeanWer` belongs only in a pull request that ships the new decoder and shows the full matrix in the description.
 
 ## How a change lands
 
@@ -22,11 +22,13 @@ Future agents improve Mochi one pull request at a time. The loop is mechanical: 
 2. Add the regression test or holdout case and confirm it fails for the reason you think.
 3. Make the smallest code change that fixes that check. Match the surrounding style.
 4. Open the pull request with the `loop` label. Describe what improved.
-5. CI runs `pnpm test`, the seek holdout (`node scripts/evaluate-seek.mjs`), navigation practice (`node scripts/practice-navigation.mjs`), and speech routing fixtures (`node scripts/evaluate-speech-routing.mjs`) on the pull request. The gate (`pnpm gate`) runs those same checks on `origin/main` and on the pull request head.
-6. The gate comments a markdown table on the pull request. It fails if the head tests fail, if fewer tests pass, if more tests are skipped, or if a score gets worse: fewer seek `correct`, more `wrongActions`, more `wrongQuestions`, fewer `direct` parses, a smaller holdout `total`, fewer navigation `hits`, more `falsePrompts`, or fewer speech routing `correct` / `total`.
+5. CI runs `pnpm test`, the seek holdout (`node scripts/evaluate-seek.mjs`), navigation practice (`node scripts/practice-navigation.mjs`), speech routing fixtures (`node scripts/evaluate-speech-routing.mjs`), and the fastspeech CI slice (`node bench/fastspeech/run.mjs --ci`, Vosk small at 1.0× on espeak fixtures) on the pull request. The gate (`pnpm gate`) runs those same checks on `origin/main` and on the pull request head.
+6. The gate comments a markdown table on the pull request. It fails if the head tests fail, if fewer tests pass, if more tests are skipped, or if a score gets worse: fewer seek `correct`, more `wrongActions`, more `wrongQuestions`, fewer `direct` parses, a smaller holdout `total`, fewer navigation `hits`, more `falsePrompts`, fewer speech routing `correct` / `total`, or a fastspeech regression (fewer `routed`, more `wrongRoute`, higher mean WER, or a smaller phrase `count` at 1.0×).
 7. The auto-merge workflow squash-merges the pull request only when the label is `loop` and the `headless`, `windows`, and `gate` checks are green.
 
 `scripts/train-seek.mjs` and `scripts/train-web.mjs` rewrite `src/seek-head.json` and `src/web-head.json`. The gate measures main's committed heads first and does not train. Do not "refresh" a head in the gate or in CI to make a score pass. Training belongs in an explicit change that commits the new head and shows the gate table.
+
+Speech model or decoder changes (Vosk weights, grammar scope, whisper second-listen model, sherpa sidecars) must beat the CI fastspeech row on routing and mean WER at 1.0× without shrinking the fixture count. Faster tiers belong in `bench/fastspeech/run.mjs` locally and in the backlog matrix before landing a live swap. A labeled `loop` pull request that regresses the gate fastspeech columns is not auto-merged even when routing fixtures still pass.
 
 ## What CI does not run
 
