@@ -8,7 +8,7 @@ const codeExplain =
   /^(?:explain (?:this |the )?(?:code|change|diff|patch)(?: to me)?|what does this (?:code |change )?do|what does this do|walk me through (?:this |the )?(?:change|code|diff))$/;
 
 const declined =
-  /^(?:what (?:time is it|is the weather)|tell me a joke)$/;
+  /^(?:what (?:time is it|is the weather)|tell me a joke|where(?:'?s| is) (?:my |the )?(?:mouse|cursor)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|lower|raise) (?:the )?volume|move (?:this|that|the) file)$/;
 
 export function codeExplainRequest(raw) {
   if (typeof raw !== 'string') return false;
