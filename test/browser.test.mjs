@@ -4,7 +4,7 @@ import {setImmediate as next} from 'node:timers/promises';
 import {desktopRequest} from '../src/voice-actions.mjs';
 import {desktopActions} from '../src/desktop-actions.mjs';
 import {browserRequest,duration} from '../src/browser-intent.mjs';
-import {browserDialogue} from '../src/browser-dialogue.mjs';
+import {browserDialogue,correctedTabRequest} from '../src/browser-dialogue.mjs';
 import {createTargetModel,learnedPreview} from '../src/screen-intent.mjs';
 import {createEncoder} from '../src/intent.mjs';
 import {existsSync} from 'node:fs';
@@ -56,6 +56,13 @@ test('alternative transcript needs same-window confirmation and a missing time g
   d.offerTime('4');
   d.respond('three minutes fifteen seconds','4');
   assert.deepEqual(actions,[{kind:'switchtab',tab:'previous'},{kind:'seek',seconds:195,relative:false}]);
+});
+test('completed tab switches can flip direction on a later utterance',()=>{
+  assert.deepEqual(correctedTabRequest('the other tab',{kind:'switchtab',tab:'next'}),{kind:'switchtab',tab:'previous'});
+  assert.deepEqual(correctedTabRequest('no that tab',{kind:'switchtab',tab:'3'}),{kind:'switchtab',tab:'next'});
+  assert.deepEqual(correctedTabRequest('a different tab',{kind:'newtab'}),{kind:'switchtab',tab:'next'});
+  assert.equal(correctedTabRequest('the other tab',{kind:'seek',seconds:10}),null);
+  assert.equal(correctedTabRequest('scroll down',{kind:'switchtab',tab:'next'}),null);
 });
 test('tab confirmation accepts the other tab as a same-window correction',()=>{
   const actions=[];
