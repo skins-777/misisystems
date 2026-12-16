@@ -44,6 +44,30 @@ test('idle dismiss hides the pointer but keeps the last locate context for i mea
   p.dismiss();
   assert.ok(p.answer('i meant help center','9',false));
 });
+test('idle dismiss keeps a pending yes click and listening refresh extends the visible timer',async(t)=>{
+  const calls=[];
+  const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};
+  const screen={getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1000,height:800}}),screenToDipPoint:p=>p};
+  const key='a'.repeat(43)+'=';
+  const p=pointControl({dock,screen,send(){},reduced:()=>true,call:async(_,args)=>{
+    calls.push(args);
+    return args[0]==='locate'?'found '+key+' 200 300':'clicked';
+  }});
+  await p.preview('save','8','','click save',true);
+  p.dismiss();
+  assert.ok(p.answer('yes','8',false));
+  assert.deepEqual(calls.at(-1),['confirm','8',key]);
+  calls.length=0;
+  await p.preview('save','8','','click save',true);
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.mock.timers.tick(14000);
+  assert.equal(calls.length,1);
+  p.refresh();
+  t.mock.timers.tick(14000);
+  assert.equal(calls.length,1);
+  t.mock.timers.tick(1000);
+  assert.equal(p.answer('yes','8',false),false);
+});
 test('explicit correction teaches the same window a label, never a coordinate or automatic click',async()=>{
   const calls=[];
   const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};

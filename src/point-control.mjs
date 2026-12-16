@@ -6,6 +6,8 @@ const letters=new Map('ay bee see dee ee eff gee aitch eye jay kay el em en oh p
 const ranks='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ');
 const counts='one two three four five six seven eight nine ten'.split(' ');
 const soundsLikeGio=/^(?:geo|ji o|gee o|go|jeo|g eo|joe|gee iowa|gee i all|tio)$/;
+// Must match the natural-mode listening idle in src/ask.mjs.
+const confirmFor=15000;
 export function controlLabel(label){
   const rank=/^(?:(\w+) (?:account|profile)|(?:account|profile)(?: number)? (\w+))$/.exec(label);
   if(rank){
@@ -22,6 +24,11 @@ export function controlLabel(label){
 export function pointControl({dock,screen,send,reduced,call=native,teach,fallback,searchVideo}){
   let pending,origin,stop,timer,job,context;
   const aliases=new Map();
+  function armCancel(){
+    clearTimeout(timer);
+    if(!pending) return;
+    timer=setTimeout(()=>{context=null;pending=null;reset(true);send('feedback','Cancelled');},confirmFor);
+  }
   function reset(fly=false){
     clearTimeout(timer);
     job?.abort();
@@ -118,7 +125,7 @@ export function pointControl({dock,screen,send,reduced,call=native,teach,fallbac
       stop=glide(dock,screen,{x,y},reduced(),()=>{
         pending={text,hwnd,key:match[1],phrase,label,title};
         send('feedback',title?'This video? Yes or no':label==='new tab'?'New tab? Yes or no':'This one? Yes or no');
-        timer=setTimeout(()=>{context=null;reset(true);send('feedback','Cancelled');},10000);
+        armCancel();
       });
     };
     if(title) return run(['title',hwnd],title,show);
@@ -132,7 +139,7 @@ export function pointControl({dock,screen,send,reduced,call=native,teach,fallbac
     });
   }
   function answer(text,hwnd,uncertain){
-    const pick=pending,had=!!(job||origin||context?.waiting);
+    const pick=pending,had=!!(job||origin||context?.waiting||pending);
     const last=context;
     context=null;
     reset(had);
@@ -228,6 +235,20 @@ export function pointControl({dock,screen,send,reduced,call=native,teach,fallbac
     if(last.hwnd!==hwnd){context=null;reset();return send('feedback','Window changed. Ask again');}
     return preview('account',hwnd,last.location,last.phrase,false,name);
   }
-  return {dismiss:()=>reset(),reset:()=>{context=null;reset();},preview,previewVideo,answer,spell,
+  function dismiss(){
+    clearTimeout(timer);
+    stop?.();
+    stop=null;
+    job?.abort();
+    if(job?.visual && !dock.isDestroyed()) dock.setOpacity(1);
+    job=null;
+    if(!origin) return;
+    if(!dock.isDestroyed()){
+      dock.setIgnoreMouseEvents(false);
+      send('pointer',null);
+    }
+    origin=null;
+  }
+  return {dismiss,refresh:armCancel,reset:()=>{context=null;pending=null;reset();},preview,previewVideo,answer,spell,
     beginSpelling:()=>{if(!context?.account) context=null;reset();}};
 }

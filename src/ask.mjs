@@ -123,6 +123,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   function extend(){
     clearTimeout(awake);
     awake=setTimeout(()=>sleep(true),natural()?15000:8000);
+    pointer.refresh();
+    dialogue.refresh();
   }
   ipcMain.on('desktop',(e,cmd)=>{
     if(!dock.isDestroyed() && e.sender===dock.webContents && cmd==='grab'){ stopFlight?.(); pointer.reset(); }
@@ -130,8 +132,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   function sleep(idle=false){
     review?.abort();
     reader.reset();
-    if(idle) pointer.dismiss();
-    else{
+    if(idle){
+      pointer.dismiss();
+      dialogue.dismiss();
+    }else{
       browser.reset();
       pointer.reset();
       dialogue.reset();
