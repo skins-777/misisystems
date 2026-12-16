@@ -58,6 +58,21 @@ test('a saved item question expires after about fifteen seconds',async(t)=>{
   assert.equal((await ask('play that one')).message,'Which item? Say its full name');
   assert.equal((await ask('cancel')).message,'Cancelled');
 });
+test('idle dismiss and listening refresh keep an open video question alive',async(t)=>{
+  t.mock.timers.enable({apis:['Date','setTimeout']});
+  const d=videoDialogue();
+  const ask=(text,window='1')=>d.respond(text,window,false,async()=>null,()=>true);
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  d.dismiss();
+  assert.deepEqual(await ask('spider man'),{request:{kind:'videoTitle',title:'spider man'}});
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  t.mock.timers.tick(14000);
+  d.refresh();
+  t.mock.timers.tick(14000);
+  assert.deepEqual(await ask('spider man'),{request:{kind:'videoTitle',title:'spider man'}});
+  t.mock.timers.tick(1000);
+  assert.equal(await ask('spider man'),null);
+});
 test('guarded selection passes the results fingerprint to Windows',async()=>{
   const page='a'.repeat(43)+'=';
   const actions=desktopActions({control:async(_,args,signal,input)=>{

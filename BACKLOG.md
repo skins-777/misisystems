@@ -4,7 +4,7 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 1. ~~**Conversation memory is partial.**~~ Idle timeout dismisses the pointer UI without clearing locate context, keeps `heard` and open browser confirmations, and leaves video-dialogue state until its own fifteen-second hold expires. `lastAction` still powers repeats and post-completion tab, video, and seek corrections. Explicit sleep, pause, and blocked paths still fully reset voice context.
 
-2. **Short confirmation window after idle.** Pointer locate context and browser yes/no prompts survive the fifteen-second listening idle, but the pointer’s own ten-second confirmation timer and the video dialogue hold can still expire first; a long pause may need the full phrase again.
+2. ~~**Short confirmation window after idle.**~~ Pointer confirmation now matches the fifteen-second listening idle, hides on idle without dropping a pending yes, and refreshes while speech keeps the turn open. Video dialogue holds refresh on the same cadence and stop their expiry timer on idle dismiss without clearing the question.
 
 3. ~~**Open-ended questions fall through to unknown.**~~ Voice now routes "explain this code" and related phrases to the local Git diff walkthrough (spoken explanation, same step cycle as Ctrl+Alt+M). Weather, time, and joke questions get a clear decline. Arbitrary screen questions still need OpenAI or a future local path; README explain-back for editor UI is unchanged.
 

@@ -17,6 +17,15 @@ export function videoDialogue(){
     timer=setTimeout(()=>{ if(pending===next) pending=null; },openFor);
     timer.unref?.();
   }
+  function refresh(){
+    if(!pending) return;
+    if(pending.until) pending={...pending,until:Date.now()+openFor};
+    hold(pending);
+  }
+  function dismiss(){
+    clearTimeout(timer);
+    if(pending?.until) pending={...pending,until:Date.now()+openFor};
+  }
   async function respond(input,hwnd,uncertain,results,current){
     const text=input.toLowerCase().trim().replace(/^(?:hey )?mochi /,'')
       .replace(/^(?:please |(?:can|could|would) you )+/,'').replace(/ please$/,'');
@@ -58,5 +67,5 @@ export function videoDialogue(){
     hold(kept);
     return {message:'Which video? Say first, second…'};
   }
-  return {respond,reset};
+  return {respond,reset,refresh,dismiss};
 }
