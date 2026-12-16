@@ -5,7 +5,7 @@ import {accountClues,describe,denied,screenWords} from './screen-intent.mjs';
 import { Worker } from 'node:worker_threads';
 import { desktopRequest, repeatRequest } from './voice-actions.mjs';
 import { videoDialogue } from './clarify.mjs';
-import {browserDialogue,correctedTabRequest} from './browser-dialogue.mjs';
+import {browserDialogue,correctedMediaRequest,correctedTabRequest} from './browser-dialogue.mjs';
 import {browserRequest} from './browser-intent.mjs';
 import {pageReader} from './page-reader.mjs';
 import {webCandidate} from './web-intent.mjs';
@@ -223,6 +223,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
       if(pointer.answer(text,hwnd,uncertain)) return;
       const tabFix=lastAction && hwnd===lastAction.hwnd && !uncertain && correctedTabRequest(text,lastAction.request);
       if(tabFix) return execute(tabFix,hwnd);
+      const mediaFix=lastAction && hwnd===lastAction.hwnd && !uncertain && correctedMediaRequest(text,lastAction.request);
+      if(mediaFix) return execute(mediaFix,hwnd);
       if(browser.respond(text,hwnd,{uncertain,alternative,previous})){
         dialogue.reset();
         return;
