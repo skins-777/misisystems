@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtempDisposable, readFile, writeFile } from 'node:fs/promises';
 import { simpleGit } from 'simple-git';
-import { readRepository, readSample, walkthrough } from '../src/diff.mjs';
+import { noIndexDiffError, readRepository, readSample, sampleDir, walkthrough } from '../src/diff.mjs';
 import { matchNumber } from '../src/windows.mjs';
 
 test('the live sample has exactly three stops and a structured note for each', async () => {
@@ -17,6 +17,11 @@ test('the live sample has exactly three stops and a structured note for each', a
     assert.equal(step.confidence, 1);
   }
   assert.equal(data.files[0].rows.length, 17);
+});
+
+test('a missing no-index path is an error, not an empty diff', async () => {
+  const git = simpleGit({ baseDir: sampleDir, errors: noIndexDiffError });
+  await assert.rejects(git.diff(['--no-index', '--', 'missing-a.ts', 'missing-b.ts']));
 });
 
 test('a repository with staged and unstaged edits is read without modifying the files or index', async () => {

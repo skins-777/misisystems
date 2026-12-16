@@ -1,0 +1,85 @@
+# Headless checks for every pull request and push to main.
+#
+# Skipped, because they need a desktop session, a microphone, a live browser,
+# or installed Windows voices:
+# - test/site-score.mjs and test/video-speech.ps1 (Windows Speech voices + MisoVoice)
+# - test/speech-score.mjs and test/long-speech.ps1 (synthetic PCM from Windows voices)
+# - test/natural-speech.ps1, compare-speech.ps1, command-speech.ps1, wake.ps1
+# - test/chrome-player.ps1, chrome-check.ps1, website.ps1 (foreground Chrome)
+# - pnpm portrait, pnpm motion, pnpm smoke, electron desktop-smoke, --check-ask, --check-dock
+# - pnpm check:speech (Windows voices plus the Vosk and Whisper helpers)
+# train-seek and train-web are not checks. They overwrite src/*-head.json.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/install-minilm.mjs
+      - run: pnpm test
+      - run: node scripts/evaluate-seek.mjs
+      - run: node scripts/practice-navigation.mjs
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/install-minilm.mjs
+      - run: pnpm test
+
+  gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch origin main
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/install-minilm.mjs
+      - run: node scripts/gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

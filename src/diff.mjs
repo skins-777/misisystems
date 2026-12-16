@@ -15,11 +15,19 @@ function gitAt(baseDir, options) {
   });
 }
 
+// simple-git calls this as (error, result). Git uses exit 1 both when
+// --no-index finds a difference and when a path is missing. A patch on
+// stdout is the difference. Destructuring `error` instead throws on Linux,
+// where that exit has an empty stderr; Windows line-ending hints used to
+// skip the throw and hide the same mistake.
+export function noIndexDiffError(error, result) {
+  const stdout = Buffer.concat(result.stdOut ?? []).toString('utf8');
+  if (result.exitCode === 1 && stdout.startsWith('diff ')) return undefined;
+  return error;
+}
+
 export async function readSample() {
-  // With --no-index Git exits with 1 when the two files differ.
-  const git = gitAt(sampleDir, {
-    errors: ({ exitCode, error }) => exitCode === 1 ? undefined : error
-  });
+  const git = gitAt(sampleDir, { errors: noIndexDiffError });
   const patch = await git.diff([...flags, '--no-index', '--', 'before/checkout.ts', 'src/checkout.ts']);
   return walkthrough(patch, 'Sample diff', true);
 }
