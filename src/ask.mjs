@@ -269,7 +269,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       const turn=token;
       const current=()=>!!awake && token===turn && !blocked() && !settings && !active;
       if(reader.wanted(text,uncertain)){
-        const excerpt=await reader.read(text,hwnd,current);
+        const excerpt=await reader.read(text,hwnd,current,uncertain);
         if(!current()) return;
         if(excerpt) return send('feedback',excerpt);
       }
