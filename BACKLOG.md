@@ -19,7 +19,7 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 ## Next
 
-- **Screen questions on uncertain transcripts.** Page reader runs only when natural mode trusts the line (`!uncertain` in `src/ask.mjs`). Low-confidence “what does this button do?” still falls through to intent instead of listing controls.
+- ~~**Screen questions on uncertain transcripts.**~~ Natural mode now routes low-confidence control questions through the page reader’s `controls` pass (`pageReaderWanted` in `src/page-reader.mjs`, `src/ask.mjs`). Uncertain “read more” and full-page reads still wait for a clearer line.
 - **Named control explain-back.** Listing button names helps; a follow-up like “what does the Save button do?” could read the control’s name and role locally without vision.
 
 ## Checked, 2026-12-16

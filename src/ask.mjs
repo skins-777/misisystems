@@ -7,7 +7,7 @@ import { desktopRequest, repeatRequest } from './voice-actions.mjs';
 import { videoDialogue } from './clarify.mjs';
 import {browserDialogue,correctedMediaRequest,correctedTabRequest} from './browser-dialogue.mjs';
 import {browserRequest} from './browser-intent.mjs';
-import {pageReader} from './page-reader.mjs';
+import {pageReader,pageReaderWanted} from './page-reader.mjs';
 import {webCandidate} from './web-intent.mjs';
 import {seekCandidate} from './seek-intent.mjs';
 import {needsReview,reviewedCommand,transcribe} from './second-listen.mjs';
@@ -268,7 +268,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       }
       const turn=token;
       const current=()=>!!awake && token===turn && !blocked() && !settings && !active;
-      if(!uncertain && /^(?:read|keep reading|continue reading|next part|what|list|show)\b/.test(text)){
+      if(pageReaderWanted(text,uncertain)){
         const excerpt=await reader.read(text,hwnd,current);
         if(!current()) return;
         if(excerpt) return send('feedback',excerpt);

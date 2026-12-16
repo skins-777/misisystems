@@ -1,12 +1,36 @@
 // A page is untrusted display data, never another input to the command parser.
+const screenAsk=/^(?:what (?:will|does) (?:this |the )?(?:button|link|control) do|what is (?:this |the )?(?:button|link|control)(?: for)?)$/;
+
+export function screenControlListing(text){
+  return /^(?:what can i click(?: here)?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text)
+    || screenAsk.test(text);
+}
+
+function pageReadStart(text){
+  return /^(?:read (?:me )?(?:this|the|this page|the page|this screen|the screen|what's here|what is here)|what(?:'s| is) on (?:this|the) (?:page|screen))$/.test(text);
+}
+
+function readMorePhrase(text){
+  return /^(?:read more|keep reading|continue reading|next part|keep going|go on)$/.test(text);
+}
+
+export function pageReaderWanted(text,uncertain=false){
+  const more=readMorePhrase(text);
+  const list=screenControlListing(text);
+  const read=pageReadStart(text);
+  if(!more && !list && !read) return false;
+  if(uncertain && !list) return false;
+  return true;
+}
+
 export function pageReader(call){
   let cursor;
   function reset(){cursor=null;}
   async function read(text,hwnd,current){
-    const more=/^(?:read more|keep reading|continue reading|next part|keep going|go on)$/.test(text);
-    const screenAsk=/^(?:what (?:will|does) (?:this |the )?(?:button|link|control) do|what is (?:this |the )?(?:button|link|control)(?: for)?)$/;
-    const list=/^(?:what can i click(?: here)?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text)||screenAsk.test(text);
-    if(!more && !list && !/^(?:read (?:me )?(?:this|the|this page|the page|this screen|the screen|what's here|what is here)|what(?:'s| is) on (?:this|the) (?:page|screen))$/.test(text)) return;
+    const more=readMorePhrase(text);
+    const list=screenControlListing(text);
+    const read=pageReadStart(text);
+    if(!more && !list && !read) return;
     if(!hwnd || hwnd==='0' || more && hwnd!==cursor?.hwnd) return 'Say “read this page”';
     const kind=more?cursor.kind:list?'controls':'read';
     const previous=cursor;
