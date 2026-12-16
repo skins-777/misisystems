@@ -3,7 +3,7 @@ import { direction,glide } from './glide.mjs';
 import {pointControl} from './point-control.mjs';
 import {accountClues,describe,denied,screenWords} from './screen-intent.mjs';
 import { Worker } from 'node:worker_threads';
-import { desktopRequest } from './voice-actions.mjs';
+import { desktopRequest, repeatRequest } from './voice-actions.mjs';
 import { videoDialogue } from './clarify.mjs';
 import {browserDialogue} from './browser-dialogue.mjs';
 import {browserRequest} from './browser-intent.mjs';
@@ -36,7 +36,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
   let worker,token=0;
   const controls=test?.controls??desktopActions();
   const natural=()=>mode==='natural';
-  let target='',heard='',selection;
+  let target='',heard='',selection,lastAction;
   const dialogue=videoDialogue();
   const reader=pageReader(test?.locate??native);
   const browser=browserDialogue({controls,say:text=>send('feedback',text),execute,
@@ -64,6 +64,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
     },
     fallback:(text,hwnd)=>worker?.postMessage({token,text,hwnd,fallback:true}),
     teach:(text,teach)=>worker?.postMessage({token,text,teach})});
+  function rememberRun(request,hwnd){
+    if(!request || !hwnd || hwnd==='0' || request.kind==='named') return;
+    lastAction={request,hwnd};
+  }
   function execute(request,hwnd,remember){
     const current=token;
     const feedback=label=>{
@@ -76,6 +80,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
     };
     if(request.kind==='play') feedback('Finding video '+(request.index+1));
     if(request.newTab) feedback('Opening tab…');
+    rememberRun(request,hwnd);
     return controls.run(request,feedback,hwnd).catch(()=>feedback('Control unavailable'));
   }
   function missed(text){
@@ -195,6 +200,11 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
         if(task.signal.aborted || turn!==token || !awake || settings || active || blocked()) return;
         const correction=reviewedCommand(text,second);
         if(correction){text=correction;uncertain=true;}
+      }
+      if(repeatRequest(text)){
+        if(lastAction && hwnd && hwnd!=='0' && hwnd!==lastAction.hwnd) return send('feedback','Window changed');
+        if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
+        return send('feedback','Nothing to repeat yet');
       }
       const site=siteRequest(text);
       if(site){
