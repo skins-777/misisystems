@@ -1,0 +1,26 @@
+{
+  "format": "fastspeech-licensed-v1",
+  "description": "Optional clips fetched locally by URL. Nothing in this file is audio; each entry is verified with sha256 after download.",
+  "clips": [
+    {
+      "id": "example-common-voice",
+      "license": "CC0-1.0",
+      "source": "Mozilla Common Voice",
+      "url": "https://example.invalid/do-not-fetch-without-replacing",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reference": "replace with transcript",
+      "phraseId": null,
+      "notes": "Add real rows when you have stable clip URLs. Run bench/fastspeech/fetch-licensed.mjs to verify hashes."
+    },
+    {
+      "id": "example-librispeech",
+      "license": "CC-BY-4.0",
+      "source": "LibriSpeech",
+      "url": "https://example.invalid/do-not-fetch-without-replacing",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reference": "replace with transcript",
+      "phraseId": null,
+      "notes": "Use test-clean shards only; keep flac in bench/fastspeech/.cache/licensed/."
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 # Skipped, because they need a desktop session, a microphone, a live browser,
 # or installed Windows voices:
 # - test/site-score.mjs and test/video-speech.ps1 (Windows Speech voices + MisoVoice)
-# - test/speech-score.mjs and test/long-speech.ps1 (synthetic PCM from Windows voices)
+# - test/speech-score.mjs and test/long-speech.ps1 (Windows System.Speech; see bench/fastspeech/ for espeak tiers)
 # - test/natural-speech.ps1, compare-speech.ps1, command-speech.ps1, wake.ps1
 # - test/chrome-player.ps1, chrome-check.ps1, website.ps1 (foreground Chrome)
 # - pnpm portrait, pnpm motion, pnpm smoke, electron desktop-smoke, --check-ask, --check-dock
@@ -39,6 +39,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/install-minilm.mjs
+      - run: sudo apt-get install -y espeak-ng sox unzip
+      - run: node bench/fastspeech/install-deps.mjs
+      - run: node bench/fastspeech/run.mjs --ci
       - run: pnpm test
       - run: node scripts/evaluate-seek.mjs
       - run: node scripts/practice-navigation.mjs
