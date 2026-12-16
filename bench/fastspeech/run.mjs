@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Score synthetic fast-speech fixtures. Writes bench/fastspeech/generated/results.json.
- * Options: --ci (1.0x tier, Vosk only), --models vosk,whisper-tiny,whisper-base
+ * Options: --ci (1.0x tier, Vosk small only), --models id1,id2 (see models.json)
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,10 +13,14 @@ import { scoreByTier } from './score.mjs';
 const root = dirname(fileURLToPath(import.meta.url));
 const cache = join(root, '.cache');
 const generated = join(root, 'generated');
+const catalog = JSON.parse(readFileSync(join(root, 'models.json'), 'utf8'));
+const catalogById = Object.fromEntries(catalog.models.map(m => [m.id, m]));
+
 const ci = process.argv.includes('--ci');
 const modelArg = process.argv.find((a, i) => process.argv[i - 1] === '--models');
+const defaultFull = catalog.models.map(m => m.id).join(',');
 const models = new Set(
-  (modelArg ?? (ci ? 'vosk' : 'vosk,whisper-tiny,whisper-base')).split(',').map(s => s.trim()).filter(Boolean)
+  (modelArg ?? (ci ? 'vosk' : defaultFull)).split(',').map(s => s.trim()).filter(Boolean)
 );
 
 function whisperExe() {
@@ -24,22 +28,6 @@ function whisperExe() {
     return join(cache, 'whisper/cpu/Release/whisper-cli.exe');
   }
   return join(cache, 'whisper/cpu/whisper-cli');
-}
-
-function decodeWhisper(pcmPath, modelFile) {
-  const exe = whisperExe();
-  if (!existsSync(exe)) throw new Error(`Missing ${exe}; run node bench/fastspeech/install-deps.mjs`);
-  const wav = pcmToWav(readFileSync(pcmPath));
-  const t0 = performance.now();
-  const text = execFileSync(exe, [
-    '-m', join(cache, 'whisper', modelFile),
-    '-t', '4',
-    '-nt', '-np', '-l', 'en', '-bs', '1', '-bo', '1',
-    '-f', '-', '-otxt', '-of', '-'
-  ], { input: wav, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, stdio: ['pipe', 'pipe', 'ignore'] }).trim();
-  const latencyMs = Math.round(performance.now() - t0);
-  const line = text ? `speech ${text}` : '';
-  return { hypothesis: text, resultLine: line, latencyMs };
 }
 
 function pcmToWav(pcm) {
@@ -60,12 +48,47 @@ function pcmToWav(pcm) {
   return Buffer.concat([header, pcm]);
 }
 
-function decodeVoskBatch(items) {
-  const model = join(cache, 'vosk/vosk-model-small-en-us-0.15');
+function decodeWhisper(pcmPath, modelFile) {
+  const exe = whisperExe();
+  if (!existsSync(exe)) throw new Error(`Missing ${exe}; run node bench/fastspeech/install-deps.mjs`);
+  const wav = pcmToWav(readFileSync(pcmPath));
+  const t0 = performance.now();
+  const text = execFileSync(exe, [
+    '-m', join(cache, 'whisper', modelFile),
+    '-t', '4',
+    '-nt', '-np', '-l', 'en', '-bs', '1', '-bo', '1',
+    '-f', '-', '-otxt', '-of', '-'
+  ], { input: wav, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+  const latencyMs = Math.round(performance.now() - t0);
+  const line = text ? `speech ${text}` : '';
+  return { hypothesis: text, resultLine: line, latencyMs };
+}
+
+function decodeVoskBatch(modelSubdir, items) {
+  const model = join(cache, modelSubdir);
   const script = join(root, 'decode-vosk.py');
-  if (!existsSync(model)) throw new Error('Missing Vosk model; run node bench/fastspeech/install-deps.mjs');
-  const py = spawnSync('python3', [script, model, ...items.map(i => i.abs)], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (!existsSync(model)) {
+    throw new Error(`Missing ${model}; run node bench/fastspeech/install-deps.mjs${modelSubdir.includes('0.22') ? ' --full' : ''}`);
+  }
+  const py = spawnSync('python3', [script, model, ...items.map(i => i.abs)], {
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024
+  });
   if (py.status !== 0) throw new Error(py.stderr || py.stdout || 'decode-vosk failed');
+  return JSON.parse(py.stdout);
+}
+
+function decodeSherpaBatch(mode, modelSubdir, items) {
+  const model = join(cache, modelSubdir);
+  const script = join(root, 'decode-sherpa.py');
+  if (!existsSync(model)) {
+    throw new Error(`Missing ${model}; run node bench/fastspeech/install-deps.mjs --full`);
+  }
+  const py = spawnSync('python3', [script, mode, model, ...items.map(i => i.abs)], {
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024
+  });
+  if (py.status !== 0) throw new Error(py.stderr || py.stdout || 'decode-sherpa failed');
   return JSON.parse(py.stdout);
 }
 
@@ -80,50 +103,43 @@ if (ci) clips = clips.filter(c => c.tier === 1);
 const byModel = {};
 const tiers = [...new Set(clips.map(c => c.tier))].sort((a, b) => a - b);
 
-for (const modelName of models) {
+for (const modelId of models) {
+  const spec = catalogById[modelId];
+  if (!spec) throw new Error(`Unknown model ${modelId}; see bench/fastspeech/models.json`);
   const utterances = [];
-  if (modelName === 'vosk') {
-    const paths = clips.map(c => ({ ...c, abs: join(root, c.path) }));
+  const paths = clips.map(c => ({ ...c, abs: join(root, c.path) }));
+
+  if (spec.decoder === 'vosk') {
     for (const batch of chunk(paths, ci ? 16 : paths.length)) {
-      const decoded = decodeVoskBatch(batch);
+      const decoded = decodeVoskBatch(spec.modelSubdir, batch);
       for (let i = 0; i < batch.length; i++) {
-        const c = batch[i];
-        const d = decoded[i];
-        utterances.push({
-          phraseId: c.phraseId,
-          tier: c.tier,
-          reference: c.reference,
-          hypothesis: d.hypothesis,
-          resultLine: d.resultLine,
-          latencyMs: d.latencyMs
-        });
+        utterances.push(rowFromDecode(batch[i], decoded[i]));
       }
     }
-  } else if (modelName === 'whisper-tiny' || modelName === 'whisper-base') {
-    const modelFile = modelName === 'whisper-tiny' ? 'ggml-tiny.en.bin' : 'ggml-base.en.bin';
-    for (const c of clips) {
-      const abs = join(root, c.path);
-      const d = decodeWhisper(abs, modelFile);
-      utterances.push({
-        phraseId: c.phraseId,
-        tier: c.tier,
-        reference: c.reference,
-        hypothesis: d.hypothesis,
-        resultLine: d.resultLine,
-        latencyMs: d.latencyMs
-      });
+  } else if (spec.decoder === 'whisper') {
+    for (const c of paths) {
+      const d = decodeWhisper(c.abs, spec.whisperFile);
+      utterances.push(rowFromDecode(c, d));
+    }
+  } else if (spec.decoder === 'sherpa') {
+    for (const batch of chunk(paths, ci ? 16 : paths.length)) {
+      const decoded = decodeSherpaBatch(spec.sherpaMode, spec.modelSubdir, batch);
+      for (let i = 0; i < batch.length; i++) {
+        utterances.push(rowFromDecode(batch[i], decoded[i]));
+      }
     }
   } else {
-    throw new Error(`Unknown model ${modelName}`);
+    throw new Error(`No runner for decoder ${spec.decoder}`);
   }
-  byModel[modelName] = { tiers: scoreByTier(utterances), utterances };
+
+  byModel[modelId] = { label: spec.label, license: spec.license, sizeOnDiskMb: spec.sizeOnDiskMb, tiers: scoreByTier(utterances), utterances };
 }
 
 const results = { at: new Date().toISOString(), ci, models: [...models], byModel };
 writeFileSync(join(generated, 'results.json'), JSON.stringify(results, null, 2) + '\n');
 
 for (const [name, data] of Object.entries(byModel)) {
-  console.log(`\n## ${name}`);
+  console.log(`\n## ${name} (${data.label})`);
   for (const tier of tiers) {
     const s = data.tiers[String(tier)];
     if (!s) continue;
@@ -131,6 +147,17 @@ for (const [name, data] of Object.entries(byModel)) {
       `  ${tier}x  WER ${(s.meanWer * 100).toFixed(1)}%  routing ${s.routed}/${s.count}  median ${s.medianLatencyMs} ms`
     );
   }
+}
+
+function rowFromDecode(clip, d) {
+  return {
+    phraseId: clip.phraseId,
+    tier: clip.tier,
+    reference: clip.reference,
+    hypothesis: d.hypothesis,
+    resultLine: d.resultLine,
+    latencyMs: d.latencyMs
+  };
 }
 
 function chunk(arr, size) {
