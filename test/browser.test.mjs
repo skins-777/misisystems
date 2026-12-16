@@ -78,6 +78,12 @@ test('completed video picks and relative seeks accept the same-window correction
     {kind:'seek',seconds:10,relative:true});
   assert.equal(correctedMediaRequest('undo that',{kind:'seek',seconds:120,relative:false}),null);
   assert.equal(correctedMediaRequest('go back ten seconds',{kind:'seek',seconds:30,relative:true}),null);
+  assert.deepEqual(correctedMediaRequest('two thirty',{kind:'seek',seconds:150,relative:false}),
+    {kind:'seek',seconds:150,relative:false});
+  assert.deepEqual(correctedMediaRequest('no wrong time three minutes fifteen seconds',{kind:'seek',seconds:83,relative:false}),
+    {kind:'seek',seconds:195,relative:false});
+  assert.equal(correctedMediaRequest('two thirty',{kind:'seek',seconds:45,relative:true}),null);
+  assert.equal(correctedMediaRequest('skip ahead ten seconds',{kind:'seek',seconds:150,relative:false}),null);
 });
 test('tab confirmation accepts the other tab as a same-window correction',()=>{
   const actions=[];
