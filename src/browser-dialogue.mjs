@@ -17,6 +17,18 @@ export function correctedTabRequest(text,request){
   return null;
 }
 
+const videoCorrection=/^(?:no,? )?(?:(?:not|wrong) )?(?:that )?(?:one|video)|(?:the )?other(?: one| video)?$/;
+const seekCorrection=/^(?:undo(?: that)?|take it back|wrong way|the other way)$/;
+
+export function correctedMediaRequest(text,request){
+  if(!request) return null;
+  if(request.kind==='play' && videoCorrection.test(text) && request.index>=0 && request.index<=1)
+    return {...request,index:1-request.index};
+  if(request.kind==='seek' && request.relative && seekCorrection.test(text) && request.seconds)
+    return {...request,seconds:-request.seconds};
+  return null;
+}
+
 export function browserDialogue({controls,say,teach,execute,pause=wait}){
   let observation,pending;
   function reset(){

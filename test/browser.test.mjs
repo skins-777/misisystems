@@ -4,7 +4,7 @@ import {setImmediate as next} from 'node:timers/promises';
 import {desktopRequest} from '../src/voice-actions.mjs';
 import {desktopActions} from '../src/desktop-actions.mjs';
 import {browserRequest,duration} from '../src/browser-intent.mjs';
-import {browserDialogue,correctedTabRequest} from '../src/browser-dialogue.mjs';
+import {browserDialogue,correctedMediaRequest,correctedTabRequest} from '../src/browser-dialogue.mjs';
 import {createTargetModel,learnedPreview} from '../src/screen-intent.mjs';
 import {createEncoder} from '../src/intent.mjs';
 import {existsSync} from 'node:fs';
@@ -63,6 +63,21 @@ test('completed tab switches can flip direction on a later utterance',()=>{
   assert.deepEqual(correctedTabRequest('a different tab',{kind:'newtab'}),{kind:'switchtab',tab:'next'});
   assert.equal(correctedTabRequest('the other tab',{kind:'seek',seconds:10}),null);
   assert.equal(correctedTabRequest('scroll down',{kind:'switchtab',tab:'next'}),null);
+});
+test('completed video picks and relative seeks accept the same-window corrections',()=>{
+  const page='a'.repeat(43)+'=';
+  assert.deepEqual(correctedMediaRequest('the other one',{kind:'play',index:0,page}),
+    {kind:'play',index:1,page});
+  assert.deepEqual(correctedMediaRequest('wrong video',{kind:'play',index:1,page}),
+    {kind:'play',index:0,page});
+  assert.equal(correctedMediaRequest('the other one',{kind:'play',index:2,page}),null);
+  assert.equal(correctedMediaRequest('the other tab',{kind:'play',index:0}),null);
+  assert.deepEqual(correctedMediaRequest('undo that',{kind:'seek',seconds:45,relative:true}),
+    {kind:'seek',seconds:-45,relative:true});
+  assert.deepEqual(correctedMediaRequest('the other way',{kind:'seek',seconds:-10,relative:true}),
+    {kind:'seek',seconds:10,relative:true});
+  assert.equal(correctedMediaRequest('undo that',{kind:'seek',seconds:120,relative:false}),null);
+  assert.equal(correctedMediaRequest('go back ten seconds',{kind:'seek',seconds:30,relative:true}),null);
 });
 test('tab confirmation accepts the other tab as a same-window correction',()=>{
   const actions=[];
