@@ -40,6 +40,23 @@ test('visible page text stays display-only, scoped to the current page and windo
   assert.deepEqual(calls.map(([name])=>name),['read','read','read','read','read','controls']);
 });
 
+test('screen element questions list visible controls without the vision path',async()=>{
+  const calls=[];
+  const reader=pageReader(async(_,args)=>{calls.push(args);return 'page Save · Cancel · Help';});
+  for(const phrase of [
+    'what does this button do',
+    'what will this button do',
+    'what does this link do',
+    'what is this button for',
+    'what is the button for'
+  ]){
+    calls.length=0;
+    const reply=await reader.read(phrase,'42',()=>true);
+    assert.equal(reply,'Save · Cancel · Help',phrase);
+    assert.deepEqual(calls,[['controls','42']],phrase);
+  }
+});
+
 test('idle dismiss hides the pointer but keeps the last locate context for i meant',async()=>{
   const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};
   const screen={getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1000,height:800}}),screenToDipPoint:p=>p};

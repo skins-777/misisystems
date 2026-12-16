@@ -15,7 +15,12 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 ## Next
 
 - ~~**Page-reader phrases.**~~ “Keep going” and “go on” continue page reading like “read more”, with the same window guardrails (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
-- **Open screen questions without OpenAI.** README explain-back and page reader cover some cases; arbitrary “what does this button do?” in natural mode still misses without the vision path. The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
+- ~~**Open screen questions without OpenAI.**~~ “What does this button do?”, “what will this button do?”, and similar link/control phrasing in natural mode now list visible controls through the page reader (`controls` UIA pass), same as “what can I click here?”. Free-form semantics still need OpenAI or README explain-back; `unclear` transcripts still skip the page-reader path.
+
+## Next
+
+- **Screen questions on uncertain transcripts.** Page reader runs only when natural mode trusts the line (`!uncertain` in `src/ask.mjs`). Low-confidence “what does this button do?” still falls through to intent instead of listing controls.
+- **Named control explain-back.** Listing button names helps; a follow-up like “what does the Save button do?” could read the control’s name and role locally without vision.
 
 ## Checked, 2026-12-16
 
