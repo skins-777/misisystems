@@ -65,6 +65,22 @@ test('a clarification survives multiple turns, spelling, misses and window chang
   assert.equal(p.answer('move top right','7',false),false);
   assert.equal(p.answer('geo','7',false),false);
 });
+test('click settings keeps Which one? Say where for the next utterance',async()=>{
+  const calls=[],replies=[];
+  const p=pointControl({dock:{},send:(_,text)=>replies.push(text),call:async(_,args,signal,text)=>{
+    calls.push(text);
+    return text==='settings'?'ambiguous':'missing';
+  }});
+  await p.preview('settings','7','','click settings');
+  assert.match(replies.at(-1),/Which one\? Say where/);
+  assert.equal(p.answer('the one on the left','7',false),true);
+  await Promise.resolve();
+  assert.equal(calls.at(-1),'settings|left');
+  await p.preview('settings','7');
+  assert.equal(p.answer('cancel','7',false),true);
+  assert.match(replies.at(-1),/Cancelled/);
+  assert.equal(p.answer('on the left','7',false),false);
+});
 test('confirmation binds to window and target, rejects uncertain or duplicate replies',async()=>{
   const calls=[];
   const dock={getBounds:()=>({x:30,y:30}),setPosition(){},isVisible:()=>true,isDestroyed:()=>false,setIgnoreMouseEvents(){}};
