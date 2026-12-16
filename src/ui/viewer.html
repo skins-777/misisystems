@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <title>Miso Systems</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="open-icon" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7q2 0 2 2M3 18l3-7h16l-3 8q-.4 1-2 1H5q-2 0-2-2Z"/></symbol>
+    <symbol id="reload-icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol>
+    <symbol id="left-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="right-icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="eye-icon" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="cursor-icon" viewBox="0 0 24 24"><path d="M4 3l16 9-7 2-3 7Z"/></symbol>
+    <symbol id="down-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="file-icon" viewBox="0 0 24 24"><path d="M14 3H6q-2 0-2 2v14q0 2 2 2h12q2 0 2-2V9l-6-6Zm0 0v6h6"/></symbol>
+    <symbol id="branch-icon" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 3v12c0-6 12-1 12-6"/></symbol>
+  </svg>
+  <header class="titlebar">
+    <svg class="logo" width="29" height="29" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M2 17C2 7 15 0 20 3c3 2 1 4 5 9 3 4 1 6 4 9 3 4 0 7-3 5-4-2-5 4-12 4C7 30 2 24 2 17Z" fill="#dce8ff"/>
+      <path d="M10 10l-1.2 3.8m8.7-3-1.2 3.8" stroke="#241e5c" stroke-width="2.9" stroke-linecap="round"/>
+      <path d="M5 21q6 8 15 2t9 1" stroke="#77e4fd" stroke-width="2" fill="none"/>
+    </svg>
+    <h1>Miso Systems</h1>
+    <span class="divider"></span>
+    <svg class="icon"><use href="#branch-icon"/></svg>
+    <span id="repo">Sample diff</span>
+    <button id="sample" hidden>Try sample</button>
+    <button id="open"><svg class="icon"><use href="#open-icon"/></svg>Open repo</button>
+  </header>
+
+  <nav>
+    <div id="path">
+      <span id="type">TS</span>
+      <span id="directory"></span><b id="filename"></b>
+      <svg class="icon" id="chevron"><use href="#down-icon"/></svg>
+      <select aria-label="Changed file" id="files"></select>
+    </div>
+    <span class="counts"><span id="plus"></span><span id="minus"></span></span>
+    <div class="fill"></div>
+    <button id="refresh" title="Refresh diff (Ctrl+R)" aria-label="Refresh diff"><svg class="icon"><use href="#reload-icon"/></svg></button>
+    <span class="divider"></span>
+    <button id="editor"><svg class="icon"><use href="#cursor-icon"/></svg>Point in editor</button>
+  </nav>
+
+  <main aria-label="Git diff" tabindex="0"><div id="code"></div></main>
+  <div id="empty" hidden>
+    <canvas id="avatar" aria-hidden="true"></canvas>
+    <h2>No new lines to point to</h2>
+    <p>Refresh after changing a tracked file or staging a new one.</p>
+    <button id="empty-sample">Try the sample diff</button>
+  </div>
+  <footer>
+    <button id="toggle" title="Show or hide Mochi (Space)" aria-pressed="true">
+      <svg class="icon"><use href="#eye-icon"/></svg><span>Hide Mochi</span>
+    </button>
+    <div class="fill"></div>
+    <div class="progress">
+      <div id="dots" aria-hidden="true"></div>
+      <span id="position" aria-live="polite"></span>
+    </div>
+    <button id="prev" title="Previous change (←)" aria-label="Previous change"><svg class="icon"><use href="#left-icon"/></svg></button>
+    <button id="next" title="Next change (→)"><span>Next change</span><svg class="icon"><use href="#right-icon"/></svg></button>
+  </footer>
+
+  <dialog id="help">
+    <h2>Point in your editor</h2>
+    <p>Open <b id="target"></b> with the changed line visible. Hover over the line numbers and press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd>.</p>
+    <p class="fine">Mochi reads a narrow strip around the line numbers once, on this PC. No image is saved. Press the shortcut again to hide the pointer.</p>
+    <p id="hint" role="status" hidden></p>
+    <div class="actions"><button id="reveal">Show sample file</button><button id="cancel">Cancel</button></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <script src="viewer.mjs" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Miso website fixture shop</title>
+  <style>
+    body { font: 20px system-ui; margin: 5vh auto; width: 75%; color: #17324b; }
+    nav { display: flex; gap: 2rem; margin: 1.5rem 0; }
+    button, input, a { font: inherit; }
+    button, label { margin: 1rem 1rem 1rem 0; }
+  </style>
+</head>
+<body>
+  <nav aria-label="Fixture pages">
+    <a href="#shop">Shop</a>
+    <a href="#docs">Documentation</a>
+    <a href="#app">App</a>
+  </nav>
+  <main id="content"></main>
+  <script>
+    const content = document.querySelector('#content');
+    const pages = {
+      shop: '<h1>Shop catalog</h1><p>Explore the handmade collection.</p><button id="pricing">View pricing</button><p id="notice">Ready to browse.</p><button>More info</button><button>More info</button>',
+      docs: '<h1>Documentation guide</h1><p>Learn how to connect your workspace.</p><a href="#app">Open the app</a>',
+      app: '<h1>Workspace dashboard</h1><p>Notifications are off initially.</p><label><input id="notifications" type="checkbox"> Enable notifications</label><p id="status">Notifications disabled.</p>'
+    };
+    function render() {
+      const page = location.hash.slice(1) in pages ? location.hash.slice(1) : 'shop';
+      content.innerHTML = pages[page];
+      document.title = 'Miso website fixture ' + page;
+      const pricing = document.querySelector('#pricing');
+      if (pricing) pricing.addEventListener('click', () => {
+        document.querySelector('#notice').textContent = 'Pricing opened.';
+        document.title = 'Miso website fixture pricing';
+      });
+      const notifications = document.querySelector('#notifications');
+      if (notifications) notifications.addEventListener('change', () => {
+        document.querySelector('#status').textContent = notifications.checked ? 'Notifications enabled.' : 'Notifications disabled.';
+        document.title = notifications.checked ? 'Miso website fixture enabled' : 'Miso website fixture app';
+      });
+    }
+    addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>

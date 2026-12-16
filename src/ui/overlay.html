@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <link rel="stylesheet" href="overlay.css">
+  <title>Mochi</title>
+</head>
+<body>
+  <div id="pointer" hidden>
+    <svg viewBox="-4 -4 40 44" width="40" height="44" aria-hidden="true">
+      <path d="M0 0 29.4 14.5 16.8 18.1 11.6 31Z" fill="#657bff" stroke="#e0fdff" stroke-width="2.8" stroke-linejoin="round"/>
+    </svg>
+    <section>
+      <header>
+        <canvas aria-hidden="true"></canvas>
+        <strong>Mochi</strong>
+        <span id="line"></span>
+        <svg class="stars" viewBox="0 0 32 29" width="30" height="27" aria-hidden="true">
+          <path d="M12 2Q13 13 23 14Q13 15 12 26Q11 15 1 14Q11 13 12 2Z" fill="#96eefe"/>
+          <path d="M24 0Q25 6 30 7Q25 8 24 14Q23 8 18 7Q23 6 24 0Z" fill="#adacff"/>
+        </svg>
+      </header>
+      <p></p>
+    </section>
+  </div>
+  <script type="module" src="overlay.mjs"></script>
+</body>
+</html>

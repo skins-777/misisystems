@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: transparent; overflow: hidden; pointer-events: none; }
+#pointer { position: fixed; top: 0; left: 0; will-change: transform; }
+#pointer > svg {
+  position: absolute; left: -4px; top: -4px;
+  filter: drop-shadow(0 2px 3px #0c05164f);
+}
+section {
+  position: absolute; width: 296px; padding: 11px 18px 17px;
+  color: #e1e7f6; background: #131929f7;
+  border-radius: 19px; border: 1px solid #9bbfea66;
+  box-shadow: 0 9px 30px #09061047, 0 2px 6px #14091422, inset 0 1px #ffffff12;
+  font: 15px/1.45 "Segoe UI", sans-serif;
+}
+header { display: flex; align-items: center; margin: 1px 0 14px 74px; gap: 8px; }
+canvas { position:absolute; width:94px; height:94px; left:0; top:-42px; filter: drop-shadow(0 4px 3px #0b0e2455); }
+strong { font-weight: 700; font-size: 16px; letter-spacing: -.25px; }
+#line { color: #9eeafa; font-size: 12px; font-weight: 600; background: #21334a; padding: 2px 8px; border-radius: 20px; }
+.stars { margin-left: auto; }
+p { margin: 0; overflow-wrap: anywhere; }

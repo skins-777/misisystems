@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'">
+<title>Ask Mochi</title><link rel="stylesheet" href="ask.css"></head>
+<body>
+<small>✦　MISO SYSTEMS</small>
+<button id="done" type="button" disabled>Done</button>
+<h1>Ask Mochi</h1>
+<label for="wake">“Hey Mochi”</label>
+<select id="wake" disabled>
+  <option value="off">Off</option>
+  <option value="natural">Natural commands · Desktop control</option>
+  <option value="vosk">React only · Vosk (offline)</option>
+  <option value="local">React only · Windows (offline)</option>
+  <option value="on" disabled>Answer screen questions · OpenAI</option>
+</select>
+<p id="hint">Choose React only to try Mochi without an API key.</p>
+<p class="paused">Mic paused while settings are open. Choose Done to use the selected mode.</p>
+<form>
+<label for="key">OpenAI API key · For screen questions</label>
+<p>Screen questions send audio, transcript, cursor position and one image of the active window, including overlaps, to OpenAI. API charges may apply. Hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> to ask manually.</p>
+<input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="sk-…" required>
+<div role="status">Checking Windows Credential Manager…</div>
+<footer><button disabled>Save key</button><button type="button" hidden>Remove key</button></footer>
+</form>
+<script type="module" src="ask.mjs"></script></body></html>

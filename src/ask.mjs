@@ -1,0 +1,501 @@
+import { app, globalShortcut, ipcMain, screen, session, dialog, nativeTheme } from 'electron';
+import { direction,glide } from './glide.mjs';
+import {pointControl} from './point-control.mjs';
+import {accountClues,describe,denied,screenWords} from './screen-intent.mjs';
+import { Worker } from 'node:worker_threads';
+import { desktopRequest } from './voice-actions.mjs';
+import { videoDialogue } from './clarify.mjs';
+import {browserDialogue} from './browser-dialogue.mjs';
+import {browserRequest} from './browser-intent.mjs';
+import {pageReader} from './page-reader.mjs';
+import {webCandidate} from './web-intent.mjs';
+import {seekCandidate} from './seek-intent.mjs';
+import {needsReview,reviewedCommand,transcribe} from './second-listen.mjs';
+import {requestBody,siteRequest,siteSuggestion} from './navigation.mjs';
+import { videoCandidate,videoTitleRequest } from './result-intent.mjs';
+import { desktopActions } from './desktop-actions.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
+import { AskError, explain } from './vision.mjs';
+
+function wakeMode(value,configured) {
+  if(value==='natural'||value==='youtube') return 'natural';
+  if(value==='vosk') return 'vosk';
+  if(value==='on' && configured) return 'on';
+  return value==='local' || value==='on' ? 'local' : 'off';
+}
+
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
+  let active, settings, configured=false, ready=false, serial=0;
+  const send = (command,id) => dock.webContents.send('voice',{command,id});
+  const preference=join(app.getPath('userData'),'hey-mochi.txt');
+  let mode='off', stopWake, quitting=false, awake;
+  let stopFlight;
+  let worker,token=0;
+  const controls=test?.controls??desktopActions();
+  const natural=()=>mode==='natural';
+  let target='',heard='',selection;
+  const dialogue=videoDialogue();
+  const reader=pageReader(test?.locate??native);
+  const browser=browserDialogue({controls,say:text=>send('feedback',text),execute,
+    teach:(text,teach)=>worker?.postMessage({token,text,teach})});
+  const pointer=pointControl({dock,screen,send,call:test?.locate,reduced:()=>nativeTheme.shouldUseReducedMotion,
+    searchVideo:async(query,hwnd)=>{
+      const turn=token;
+      const win=await execute({kind:'search',query},hwnd);
+      if(!win?.handle) return;
+      // Wait for navigation before consulting the new foreground tab. An
+      // unrelated command, window change or timeout cancels the preview.
+      const current=()=>awake && turn===token && !settings && !active && !blocked() && dock.isVisible();
+      for(let i=0;i<10 && current();i++){
+        await delay(350);
+        if(!current()) return;
+        const page=await controls.results(win.handle);
+        if(page && current()){
+          await delay(550);
+          if(current() && page===await controls.results(win.handle) && current())
+            return pointer.previewVideo(query,win.handle,true);
+          return;
+        }
+      }
+      if(current()) send('feedback','Bring YouTube results forward');
+    },
+    fallback:(text,hwnd)=>worker?.postMessage({token,text,hwnd,fallback:true}),
+    teach:(text,teach)=>worker?.postMessage({token,text,teach})});
+  function execute(request,hwnd,remember){
+    const current=token;
+    const feedback=label=>{
+      if(!awake || token!==current) return;
+      if(remember && (label==='Clicked'||label==='Video '+(request.index+1))){
+        remember();
+        label='Saved until quit';
+      }
+      send('feedback',label);
+    };
+    if(request.kind==='play') feedback('Finding video '+(request.index+1));
+    if(request.newTab) feedback('Opening tab…');
+    return controls.run(request,feedback,hwnd).catch(()=>feedback('Control unavailable'));
+  }
+  function missed(text){
+    const display=/^(?:type|enter|write)\b/.test(text)?'Dictation unclear':text?'Heard “'+text+'”':'Say a shorter request';
+    send('feedback',display);
+  }
+  function prepare(){
+    if(worker) return;
+    const instance=worker=new Worker(new URL('./intent-worker.mjs',import.meta.url));
+    instance.on('message',result=>{
+      if(instance!==worker || !awake || result.token!==token) return;
+      if(result.taught) return send('feedback','Learned for this session');
+      if(result.askTime) return browser.offerTime(result.hwnd);
+      if(result.seek && !settings && !active && !blocked() && dock.isVisible())
+        return browser.offerSeek(result.hwnd,result.seek);
+      if(result.site && !settings && !active && !blocked() && dock.isVisible())
+        return browser.offerSite(result.hwnd,result.site);
+      if(result.preview && !settings && !active && !blocked() && dock.isVisible()){
+        stopFlight?.();
+        return pointer.preview(result.preview.label,result.hwnd,result.preview.location,result.text,!!result.web);
+      }
+      if(result.selection && selection){
+        const {index,hwnd}=selection;
+        selection=null;
+        if(result.accepted) execute({kind:'play',index},hwnd);
+        else missed(heard);
+        return;
+      }
+      react(result.action);
+    });
+    instance.on('error',()=>{
+      if(instance!==worker) return;
+      worker=null;
+      pause();
+      mode='off';
+      dialog.showMessageBox({message:'Local language model unavailable',detail:'Check the MiniLM installation or select React only in Ask Mochi settings.'});
+    });
+  }
+  function extend(){
+    clearTimeout(awake);
+    awake=setTimeout(sleep,natural()?15000:8000);
+  }
+  ipcMain.on('desktop',(e,cmd)=>{
+    if(!dock.isDestroyed() && e.sender===dock.webContents && cmd==='grab'){ stopFlight?.(); pointer.reset(); }
+  });
+  function sleep(){
+    review?.abort();
+    reader.reset();
+    browser.reset();
+    pointer.reset();
+    if(!awake) return;
+    token++;
+    stopWake?.sleep?.();
+    controls.cancel();
+    target=heard='';
+    dialogue.reset();
+    selection=null;
+    clearTimeout(awake);
+    awake=null;
+    if(!dock.isDestroyed()) send('idle');
+  }
+  let review;
+  async function react(event,pcm){
+    if(blocked() || settings || active || !dock.isVisible()) return sleep();
+    if(event!=='wake' && !awake) return;
+    if(event==='sleep') return sleep();
+    if(event==='speaking'){
+      review?.abort();
+      clearTimeout(awake);
+      awake=setTimeout(sleep,32000);
+      send('transcript','Listening…');
+      return;
+    }
+    if(event.startsWith('partial ')){
+      send('transcript',event.slice(8));
+      return;
+    }
+    if(event.startsWith('target ')){
+      target=event.slice(7);
+      return;
+    }
+    if(event.startsWith('level ')){
+      const level=Number(event.slice(6));
+      if(Number.isFinite(level)) send('level',Math.min(1,level/35));
+      return;
+    }
+    review?.abort();
+    token++;
+    if(natural() && (event==='spelling'||event.startsWith('spelled '))){
+      pointer.beginSpelling();
+      browser.reset();
+      dialogue.reset();
+      stopFlight?.();
+      extend();
+      const hwnd=target;
+      target='';
+      if(event==='spelling') return send('feedback','Say letters together');
+      return pointer.spell(hwnd,event.slice(8));
+    }
+    if(natural() && /^(?:speech|unclear|alternative) /.test(event)){
+      let uncertain=event.startsWith('unclear ');
+      const alternative=event.startsWith('alternative ');
+      const previous=heard;
+      const raw=event.slice(event.indexOf(' ')+1);
+      const spoken=previous?raw.replace(/^no i (?:said|asked you to) /,''):raw;
+      let text=requestBody(spoken);
+      heard=/\b(?:type|write|enter|password)\b/.test(text)?'':text;
+      const hwnd=target;
+      target='';
+      extend();
+      selection=null;
+      if(pcm && hwnd && hwnd!=='0' && needsReview(text)){
+        const turn=token;
+        const task=review=new AbortController();
+        send('feedback','Listening again…');
+        const second=await transcribe(pcm,task.signal).catch(()=>'');
+        if(task.signal.aborted || turn!==token || !awake || settings || active || blocked()) return;
+        const correction=reviewedCommand(text,second);
+        if(correction){text=correction;uncertain=true;}
+      }
+      const site=siteRequest(text);
+      if(site){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        if(uncertain || alternative) return browser.offerSite(hwnd,site);
+        return execute(site,hwnd);
+      }
+      if(alternative && siteSuggestion(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        return worker?.postMessage({token,text,hwnd});
+      }
+      if(pointer.answer(text,hwnd,uncertain)) return;
+      if(browser.respond(text,hwnd,{uncertain,alternative,previous})){
+        dialogue.reset();
+        return;
+      }
+      const namedVideo=videoTitleRequest(text,controls.exists());
+      if(namedVideo){
+        dialogue.reset();
+        stopFlight?.();
+        return pointer.previewVideo(namedVideo.title,hwnd);
+      }
+      const place=direction(text);
+      if(place){
+        dialogue.reset();
+        pointer.reset();
+        stopFlight?.();
+        stopFlight=glide(dock,screen,place,nativeTheme.shouldUseReducedMotion);
+        return send('feedback','On my way!');
+      }
+      const turn=token;
+      const current=()=>!!awake && token===turn && !blocked() && !settings && !active;
+      if(!uncertain && /^(?:read|keep reading|continue reading|next part|what|list|show)\b/.test(text)){
+        const excerpt=await reader.read(text,hwnd,current);
+        if(!current()) return;
+        if(excerpt) return send('feedback',excerpt);
+      }
+      if(controls.results){
+        const reply=await dialogue.respond(text,hwnd,uncertain,controls.results,current);
+        if(!current()) return;
+        if(reply?.message) return send('feedback',reply.message);
+        if(reply?.request) return execute(reply.request,hwnd,reply.remember);
+      }
+      const browserCommand=browserRequest(text);
+      const candidate=browserCommand||/\b(account|profile|avatar|circle|dot|plus|timestamp|seconds?|minutes?|tab)\b/.test(text)?null:videoCandidate(text,controls.exists());
+      if(candidate){
+        if(uncertain) return send('feedback','Which video number?');
+        selection={index:candidate.index,hwnd};
+        worker.postMessage({token,text:candidate.text,selection:true});
+        return;
+      }
+      if(!browserCommand && /^pick up from /.test(text) && seekCandidate(text))
+        return worker?.postMessage({token,text,hwnd});
+      const request=browserCommand??desktopRequest(text,controls.exists());
+      if(request){
+        if(request.kind==='videoTitle') return pointer.previewVideo(request.title,hwnd);
+        if(request.kind==='named'){
+          stopFlight?.();
+          const {label,location}=describe(request.text);
+          if(denied.test(text)) return missed(text);
+          const clues=accountClues(request.text,{initial:true});
+          if(label!=='account' && clues?.name && !/^number /.test(clues.name)){
+            return pointer.preview('account',hwnd,clues.location,text,false,clues.name);
+          }
+          const targetLabel=webCandidate(text)?.label;
+          return pointer.preview(location || ['account','black circle','new tab'].includes(label)?label:targetLabel||label||request.text,hwnd,location,text,true);
+        }
+        if(uncertain) return missed(text);
+        execute(request,hwnd);
+      } else if((webCandidate(text)||seekCandidate(text)||siteSuggestion(text)||screenWords.test(text)||/^open /.test(text)) && !denied.test(text)){
+        worker?.postMessage({token,text,hwnd});
+      } else if(/\b(you ?tube|click|search for|open|play the|type|scroll|chrome)\b/.test(text)){
+        missed(text);
+      } else worker?.postMessage({token,hwnd,text:text.replace(/screwed over/,'scoot over').replace(/at whirl/,'a twirl')});
+      return;
+    }
+    pointer.reset();
+    browser.reset();
+    dialogue.reset();
+    if(event==='unknown'||event==='long') return missed(event==='long'?'':heard);
+    if(!['wake','spin','jump','come','away','curious','dance','hello','happy','look'].includes(event)) return;
+    if(event==='come'||event==='away'){
+      stopFlight?.();
+      stopFlight=glide(dock,screen,event,nativeTheme.shouldUseReducedMotion);
+    }
+    extend();
+    send(event);
+  }
+  function pause(){
+    if(worker && (quitting || !natural())){ worker.terminate(); worker=null; }
+    stopFlight?.();
+    sleep();
+    if(!stopWake) return;
+    stopWake();
+    stopWake=null;
+    if(!dock.isDestroyed()) send('offline');
+  }
+  function resume(){
+    if(mode==='off' || stopWake || settings || quitting ||
+       (active && !active.showing) || process.argv.includes('--check-dock')) return;
+    const listen=test ? test.listen : listenForWake;
+    const vosk=mode==='vosk'||natural();
+    if(natural()) prepare();
+    stopWake=listen((event,pcm)=>{
+      if(event==='ready') return send('standby');
+      if(event==='failed'){
+        pause();
+        mode='off';
+        return dialog.showMessageBox({message:'Hey Mochi is unavailable',detail:vosk?
+          'Check your default microphone and Vosk installation. You can switch to Windows in Ask Mochi settings.':
+          'Check your default microphone and Windows English (US) speech recognition. You can still use Ctrl + Shift + Space.'});
+      }
+      if(mode==='local'||vosk) return react(event,pcm);
+      if(event==='wake') begin(true);
+    },mode!=='on',vosk,natural(),natural());
+  }
+  app.once('before-quit',()=>{ quitting=true; pause(); });
+  const allowed = (wc,permission) => wc===dock.webContents && permission==='media' && !!active?.recording;
+  session.defaultSession.setPermissionCheckHandler((wc,p,origin,d)=>allowed(wc,p) && d.mediaType!=='video');
+  session.defaultSession.setPermissionRequestHandler((wc,p,respond,d)=>
+    respond(allowed(wc,p) && d.mediaTypes?.length===1 && d.mediaTypes[0]==='audio'));
+
+  function finish(restart=true) {
+    const job=active;
+    if(!job) return;
+    active=null;
+    clearTimeout(job.timer);
+    job.abort.abort();
+    job.done?.();
+    job.receive(null);
+    if(job.escape) globalShortcut.unregister('Escape');
+    hide();
+    send('idle',job.id);
+    dock.showInactive();
+    if(restart) resume();
+  }
+
+  async function setup() {
+    const present=win=>{
+      if(win.isMinimized()) win.restore();
+      win.show();
+      win.moveTop();
+      win.focus();
+    };
+    if(settings && !settings.isDestroyed()){
+      present(settings);
+      return settings;
+    }
+    finish(false);
+    const area=screen.getDisplayMatching(dock.getBounds()).workArea;
+    const width=Math.min(area.width,480), height=Math.min(area.height,700);
+    const win=settings=createWindow({title:'Ask Mochi',width,height,resizable:false,minimizable:false,
+      x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),
+      backgroundColor:'#101524',autoHideMenuBar:true,alwaysOnTop:true});
+    win.once('closed',()=>{
+      settings=null;
+      if(!quitting && !dock.isDestroyed()){
+        send('idle');
+        if(worker && !natural()){ worker.terminate(); worker=null; }
+        resume();
+      }
+    });
+    // A hidden window may never paint. Show it before waiting for the renderer.
+    present(win);
+    pause();
+    if(mode!=='off') send('paused');
+    try {
+      await win.loadFile(join(import.meta.dirname,'ui','ask.html'));
+      if(!win.isDestroyed()) return win;
+    } catch {
+      if(!win.isDestroyed()){
+        win.destroy();
+        dialog.showErrorBox('Ask Mochi','Settings could not load. Please restart Miso.');
+      }
+    }
+  }
+  ipcMain.handle('key',async(e,cmd,key,wake)=>{
+    if(!settings || e.sender!==settings.webContents) return;
+    try {
+      if(!ready) { await buildAsk(); ready=true; }
+      if(test && !['status','wake'].includes(cmd)) return {error:'Test mode'};
+      if(cmd==='save') {
+        if(typeof key!=='string' || !/^[!-~]{16,1024}$/.test(key)) return {error:'Enter your complete OpenAI API key.'};
+        await native('save',[],undefined,key);
+      } else if(cmd==='remove') await native('remove');
+      configured=test ? false : !!await native('has');
+      if(cmd==='wake' || cmd==='save' || cmd==='remove'){
+        const next=wakeMode(wake,configured);
+        if(!test) await writeFile(preference,next);
+        mode=next;
+        if(mode==='off') pause();
+        else resume();
+      }
+      return {configured,mode};
+    } catch { return {error:'Couldn’t access Windows Credential Manager.'}; }
+  });
+
+  ipcMain.on('endpoint',(e,id,action)=>{
+    if(e.sender!==dock.webContents || !active?.auto || !active.recording || active.id!==id) return;
+    if(action==='discard') return finish();
+    if(action==='submit') active.done();
+  });
+
+  ipcMain.on('recorded',(e,id,bytes)=>{
+    if(e.sender!==dock.webContents || active?.id!==id || !active) return;
+    if(!bytes && active.recording) active.failMic();
+    active.receive(bytes instanceof Uint8Array && bytes.length<=2000000 ? bytes : null);
+  });
+  function show(job,point,explanation) {
+    if(job!==active) return;
+    clearTimeout(job.timer);
+    job.showing=true;
+    const b=dock.getBounds();
+    const origin={x:b.x+72,y:b.y+72};
+    const target=point??origin;
+    const area=screen.getDisplayNearestPoint(target).workArea;
+    dock.hide();
+    pointAt({file:point?'On screen':'Ask Mochi',line:null,explanation},
+      target.x,target.y,area,{origin,arrow:!!point});
+    job.timer=setTimeout(finish,18000);
+    resume();
+  }
+
+  async function begin(auto=false) {
+    if(settings) return auto ? undefined : setup();
+    if(blocked()) return;
+    if(active?.showing) finish(false);
+    if(active) return;
+    if(!configured) return setup();
+    pause();
+    const abort=new AbortController();
+    const job=active={id:++serial,abort,recording:true,auto};
+    const audio=new Promise(resolve=>{job.receive=resolve;});
+    const micFailure=new Promise((_,reject)=>{job.failMic=()=>reject(new AskError('Allow microphone access for desktop apps in Windows settings, then try again.'));});
+    const signal=abort.signal;
+    job.escape=globalShortcut.register('Escape',finish);
+    job.timer=setTimeout(finish,25000);
+    const cursor=screen.getCursorScreenPoint();
+    const area=screen.dipToScreenRect(null,screen.getDisplayNearestPoint(cursor).workArea);
+    send(auto?'handsfree':'listen',job.id);
+    let error='Keep the same window still and in front while asking.';
+    try {
+      const end=new Promise(resolve=>{job.done=resolve;});
+      const handsfree=async()=>{
+        const initial=await native('identity',[],signal);
+        await end;
+        signal.throwIfAborted();
+        await native('check',[initial],signal);
+        return initial;
+      };
+      const id=await Promise.race([auto ? handsfree() : test ? test.hold(signal) : native('hold',[],signal),micFailure]);
+      signal.throwIfAborted();
+      job.recording=false;
+      send('release',job.id);
+      clearTimeout(job.timer);
+      job.timer=setTimeout(()=>{
+        abort.abort();
+        show(job,null,'That took too long. Try asking again.');
+      },30000);
+      const bytes=await audio;
+      signal.throwIfAborted();
+      if(!bytes?.length) throw new AskError('Wait for Listening, then hold the keys while you speak.');
+      dock.hide();
+      await delay(70,undefined,{signal});
+      const frame=await (test?.snapshot ?? snapshot)(id,area,signal);
+      signal.throwIfAborted();
+      dock.showInactive();
+      error='Couldn’t reach OpenAI. Check your connection and try again.';
+      const key=test ? 'mock' : await native('read',[],signal);
+      if(!key) { configured=false; throw new AskError('Open Ask Mochi settings and add your API key.'); }
+      const answer=await explain({key,audio:bytes,frame,cursor:screen.dipToScreenPoint(cursor),signal},test?.send);
+      error='The window changed. Ask again with the same window in front.';
+      if(!test?.snapshot) await native('check',[id],signal);
+      signal.throwIfAborted();
+      show(job,answer.point && screen.screenToDipPoint(answer.point),answer.reply.explanation);
+    } catch(err) {
+      if(signal.aborted) return;
+      job.recording=false;
+      send('idle',job.id);
+      abort.abort();
+      show(job,null,err instanceof AskError ? err.message : error);
+    }
+  }
+
+  try {
+    await buildAsk();
+    ready=true;
+    configured=!!test || !!await native('has');
+    const saved=test ? 'off' : await readFile(preference,'utf8').catch(()=>'off');
+    mode=wakeMode(saved,configured);
+    if(mode==='local' && process.argv.includes('--try-vosk')) mode='vosk';
+    if(['local','vosk'].includes(mode) && process.argv.includes('--try-natural')) mode='natural';
+    resume();
+  } catch { configured=false; }
+  if(!globalShortcut.register('Control+Shift+Space',()=>begin())) {
+    if(test) throw new Error('shortcut conflict');
+    dialog.showErrorBox('Ask Mochi','Ctrl + Shift + Space is in use. Free the shortcut and restart Miso.');
+  }
+  return {setup,begin,finish,busy:()=>!!active,recall:()=>{stopFlight?.();pointer.reset();}};
+}

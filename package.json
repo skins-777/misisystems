@@ -1,0 +1,29 @@
+{
+  "name": "miso-systems",
+  "productName": "Miso Systems",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mochi's click-through walkthrough of a local Git change.",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "portrait": "electron test/portrait.mjs",
+    "motion": "electron test/movement.mjs",
+    "test": "node --test test/*.test.mjs",
+    "practice": "node scripts/practice-navigation.mjs",
+    "train:local": "node scripts/train-seek.mjs && node scripts/train-web.mjs && node scripts/practice-navigation.mjs --train && node scripts/evaluate-seek.mjs && node --test test/*.test.mjs",
+    "check:speech": "pwsh -NoProfile -File scripts/voice-speeds.ps1 && node scripts/compare-speed.mjs",
+    "smoke": "electron . --smoke"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.22.0",
+    "parse-diff": "0.14.0",
+    "simple-git": "4.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
+  },
+  "packageManager": "pnpm@11.25.0"
+}
