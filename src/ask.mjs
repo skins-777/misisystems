@@ -122,22 +122,26 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   }
   function extend(){
     clearTimeout(awake);
-    awake=setTimeout(sleep,natural()?15000:8000);
+    awake=setTimeout(()=>sleep(true),natural()?15000:8000);
   }
   ipcMain.on('desktop',(e,cmd)=>{
     if(!dock.isDestroyed() && e.sender===dock.webContents && cmd==='grab'){ stopFlight?.(); pointer.reset(); }
   });
-  function sleep(){
+  function sleep(idle=false){
     review?.abort();
     reader.reset();
-    browser.reset();
-    pointer.reset();
+    if(idle) pointer.dismiss();
+    else{
+      browser.reset();
+      pointer.reset();
+      dialogue.reset();
+    }
     if(!awake) return;
     token++;
     stopWake?.sleep?.();
     controls.cancel();
-    target=heard='';
-    dialogue.reset();
+    if(idle) target='';
+    else target=heard='';
     selection=null;
     clearTimeout(awake);
     awake=null;
@@ -151,7 +155,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     if(event==='speaking'){
       review?.abort();
       clearTimeout(awake);
-      awake=setTimeout(sleep,32000);
+      awake=setTimeout(()=>sleep(true),32000);
       send('transcript','Listening…');
       return;
     }

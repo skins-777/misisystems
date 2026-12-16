@@ -85,6 +85,14 @@ test('completed video picks and relative seeks accept the same-window correction
   assert.equal(correctedMediaRequest('two thirty',{kind:'seek',seconds:45,relative:true}),null);
   assert.equal(correctedMediaRequest('skip ahead ten seconds',{kind:'seek',seconds:150,relative:false}),null);
 });
+test('pending site confirmation still accepts yes when idle leaves browser memory alone',()=>{
+  const actions=[],messages=[];
+  const d=browserDialogue({say:m=>messages.push(m),execute:r=>actions.push(r)});
+  assert.ok(d.offerSite('8',{kind:'open',newTab:true}));
+  assert.match(messages.at(-1),/Yes or no/);
+  assert.ok(d.respond('yes','8'));
+  assert.deepEqual(actions,[{kind:'open',newTab:true}]);
+});
 test('tab confirmation accepts the other tab as a same-window correction',()=>{
   const actions=[];
   const d=browserDialogue({say(){},execute:r=>actions.push(r)});

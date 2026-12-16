@@ -2,11 +2,13 @@
 
 Ordered by impact. Verify an item before changing code. Do not widen a pull request to the next item.
 
-1. **Conversation memory is partial.** `ask.mjs` keeps the last executed voice command across idle timeouts so "do that again" and similar phrases can replay scroll, tab, and media actions. Pending tab confirmations accept "the other tab" and related corrections; the same phrases work after a tab switch finishes by flipping `lastAction`. Ambiguous video picks accept "the other one" as the second result while a prompt is open, and the same phrase flips between the first two results after a completed play in the same window. Relative seeks accept "undo that" and "the other way" as a same-window sign flip. After a completed absolute seek in the same window, bare spoken times ("two thirty", "three minutes fifteen seconds") and phrases like "wrong time …" retarget playback without repeating "skip to". Remaining: `sleep()` still clears dialogue, pointer context, and `heard`, so a correction after idle may need the full phrase again.
+1. ~~**Conversation memory is partial.**~~ Idle timeout dismisses the pointer UI without clearing locate context, keeps `heard` and open browser confirmations, and leaves video-dialogue state until its own fifteen-second hold expires. `lastAction` still powers repeats and post-completion tab, video, and seek corrections. Explicit sleep, pause, and blocked paths still fully reset voice context.
 
-2. ~~**Open-ended questions fall through to unknown.**~~ Voice now routes "explain this code" and related phrases to the local Git diff walkthrough (spoken explanation, same step cycle as Ctrl+Alt+M). Weather, time, and joke questions get a clear decline. Arbitrary screen questions still need OpenAI or a future local path; README explain-back for editor UI is unchanged.
+2. **Short confirmation window after idle.** Pointer locate context and browser yes/no prompts survive the fifteen-second listening idle, but the pointer’s own ten-second confirmation timer and the video dialogue hold can still expire first; a long pause may need the full phrase again.
 
-3. ~~**Speech routing scores are outside CI.**~~ The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
+3. ~~**Open-ended questions fall through to unknown.**~~ Voice now routes "explain this code" and related phrases to the local Git diff walkthrough (spoken explanation, same step cycle as Ctrl+Alt+M). Weather, time, and joke questions get a clear decline. Arbitrary screen questions still need OpenAI or a future local path; README explain-back for editor UI is unchanged.
+
+4. ~~**Speech routing scores are outside CI.**~~ The gate and `test/speech-routing.test.mjs` now check committed natural-mode transcripts through `src/speech-routing.mjs` (the same `route()` as `test/speech-score.mjs`). Full PCM decode checks (`test/speech-score.mjs`, `test/site-score.mjs`, Windows voices, `MisoVoice-test.exe`) stay local.
 
 ## Checked, 2026-12-16
 
