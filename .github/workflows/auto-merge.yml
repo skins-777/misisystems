@@ -92,7 +92,24 @@ jobs:
               return;
             }
 
-            await github.rest.pulls.merge({
-              owner, repo, pull_number: number, sha: pr.head.sha, merge_method: 'squash'
-            });
-            core.info(`Squash-merged #${number}.`);
+            // Stacked pull requests reject PUT /pulls/{n}/merge. The async
+            // endpoint squash-merges those and ordinary pull requests.
+            let accepted;
+            try {
+              accepted = await github.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async', {
+                owner,
+                repo,
+                pull_number: number,
+                sha: pr.head.sha,
+                merge_method: 'squash',
+                merge_action: 'direct_merge',
+                headers: { 'X-GitHub-Api-Version': '2026-03-10' }
+              });
+            } catch (error) {
+              if (error.status === 409) {
+                core.info(`A merge is already queued for #${number}.`);
+                return;
+              }
+              throw error;
+            }
+            core.info(`Squash merge accepted for #${number} (${accepted.status}).`);
