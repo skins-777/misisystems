@@ -3,7 +3,7 @@
 // before evaluation and would score a fresh training run instead of main.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -49,6 +49,14 @@ function parseNavigation(stdout) {
   return { hits: Number(match[1]), falsePrompts: Number(match[2]) };
 }
 
+function parseSpeechRouting(stdout) {
+  const gate = gateLine(stdout);
+  if (gate?.speechRouting) return gate.speechRouting;
+  const match = stdout.match(/\{\s*total:\s*(\d+)\s*,\s*correct:\s*(\d+)\s*\}/);
+  if (!match) return null;
+  return { total: Number(match[1]), correct: Number(match[2]) };
+}
+
 function testFiles(dir) {
   return readdirSync(join(dir, 'test')).filter(name => name.endsWith('.test.mjs')).sort().map(name => join('test', name));
 }
@@ -67,22 +75,33 @@ function measure(dir) {
   const before = digest(dir);
   const seekRun = run(['scripts/evaluate-seek.mjs'], dir);
   const practiceRun = run(['scripts/practice-navigation.mjs'], dir);
+  const speechScript = join(dir, 'scripts/evaluate-speech-routing.mjs');
+  let speechRun = { status: 0, stdout: '', stderr: '' };
+  if (existsSync(speechScript)) speechRun = run(['scripts/evaluate-speech-routing.mjs'], dir);
   const testRun = run(['--test', ...testFiles(dir)], dir);
   if (digest(dir) !== before) {
     throw new Error(`Classifier heads in ${dir} changed during measurement. The gate does not retrain.`);
   }
   const seek = parseSeek(seekRun.stdout || '');
   const navigation = parseNavigation(practiceRun.stdout || '');
+  const speechRouting = existsSync(speechScript)
+    ? parseSpeechRouting(speechRun.stdout || '')
+    : { total: 0, correct: 0 };
   const tests = countTests(`${testRun.stdout || ''}\n${testRun.stderr || ''}`);
   if (!seek) throw new Error(`Seek evaluation produced no score.\n${seekRun.stderr || seekRun.stdout}`);
   if (!navigation) throw new Error(`Navigation practice produced no score.\n${practiceRun.stderr || practiceRun.stdout}`);
+  if (existsSync(speechScript) && !speechRouting) {
+    throw new Error(`Speech routing evaluation produced no score.\n${speechRun.stderr || speechRun.stdout}`);
+  }
   if (!tests) throw new Error(`Test run produced no summary (exit ${testRun.status}).\n${testRun.stderr || testRun.stdout}`);
   return {
     seek,
     navigation,
+    speechRouting,
     tests,
     seekStatus: seekRun.status,
     practiceStatus: practiceRun.status,
+    speechStatus: speechRun.status,
     testStatus: testRun.status
   };
 }
@@ -124,7 +143,8 @@ function compare(name, mainValue, headValue, { higherIsBetter }) {
 }
 
 function failedRuns(side) {
-  return side.testStatus !== 0 || side.tests.fail > 0 || side.seekStatus !== 0 || side.practiceStatus !== 0;
+  return side.testStatus !== 0 || side.tests.fail > 0 || side.seekStatus !== 0 || side.practiceStatus !== 0
+    || (side.speechRouting?.total > 0 && side.speechStatus !== 0);
 }
 
 console.log('Measuring origin/main before this checkout, without retraining.');
@@ -142,12 +162,15 @@ const rows = [
   compare('seek direct', main.seek.direct, head.seek.direct, { higherIsBetter: true }),
   compare('seek total', main.seek.total, head.seek.total, { higherIsBetter: true }),
   compare('navigation hits', main.navigation.hits, head.navigation.hits, { higherIsBetter: true }),
-  compare('navigation falsePrompts', main.navigation.falsePrompts, head.navigation.falsePrompts, { higherIsBetter: false })
+  compare('navigation falsePrompts', main.navigation.falsePrompts, head.navigation.falsePrompts, { higherIsBetter: false }),
+  compare('speech routing correct', main.speechRouting.correct, head.speechRouting.correct, { higherIsBetter: true }),
+  compare('speech routing total', main.speechRouting.total, head.speechRouting.total, { higherIsBetter: true })
 ];
 
 if (head.tests.fail > 0 || head.testStatus !== 0) worse.push(`head tests failed (${head.tests.fail} reported, exit ${head.testStatus})`);
 if (head.seekStatus !== 0) worse.push(`seek evaluation exited ${head.seekStatus}`);
 if (head.practiceStatus !== 0) worse.push(`navigation practice exited ${head.practiceStatus}`);
+if (head.speechRouting.total > 0 && head.speechStatus !== 0) worse.push(`speech routing evaluation exited ${head.speechStatus}`);
 
 const baseline = !worse.length && failedRuns(main)
   ? '\n\nMain still has failing checks. They are reported as the baseline. This checkout had to pass on its own.'

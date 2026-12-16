@@ -42,6 +42,7 @@ jobs:
       - run: pnpm test
       - run: node scripts/evaluate-seek.mjs
       - run: node scripts/practice-navigation.mjs
+      - run: node scripts/evaluate-speech-routing.mjs
 
   windows:
     runs-on: windows-latest

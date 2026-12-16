@@ -21,8 +21,8 @@ Future agents improve Mochi one pull request at a time. The loop is mechanical: 
 2. Add the regression test or holdout case and confirm it fails for the reason you think.
 3. Make the smallest code change that fixes that check. Match the surrounding style.
 4. Open the pull request with the `loop` label. Describe what improved.
-5. CI runs `pnpm test`, the seek holdout (`node scripts/evaluate-seek.mjs`), and navigation practice (`node scripts/practice-navigation.mjs`) on the pull request. The gate (`pnpm gate`) runs those same checks on `origin/main` and on the pull request head.
-6. The gate comments a markdown table on the pull request. It fails if the head tests fail, if fewer tests pass, if more tests are skipped, or if a score gets worse: fewer seek `correct`, more `wrongActions`, more `wrongQuestions`, fewer `direct` parses, a smaller holdout `total`, fewer navigation `hits`, or more `falsePrompts`.
+5. CI runs `pnpm test`, the seek holdout (`node scripts/evaluate-seek.mjs`), navigation practice (`node scripts/practice-navigation.mjs`), and speech routing fixtures (`node scripts/evaluate-speech-routing.mjs`) on the pull request. The gate (`pnpm gate`) runs those same checks on `origin/main` and on the pull request head.
+6. The gate comments a markdown table on the pull request. It fails if the head tests fail, if fewer tests pass, if more tests are skipped, or if a score gets worse: fewer seek `correct`, more `wrongActions`, more `wrongQuestions`, fewer `direct` parses, a smaller holdout `total`, fewer navigation `hits`, more `falsePrompts`, or fewer speech routing `correct` / `total`.
 7. The auto-merge workflow squash-merges the pull request only when the label is `loop` and the `headless`, `windows`, and `gate` checks are green.
 
 `scripts/train-seek.mjs` and `scripts/train-web.mjs` rewrite `src/seek-head.json` and `src/web-head.json`. The gate measures main's committed heads first and does not train. Do not "refresh" a head in the gate or in CI to make a score pass. Training belongs in an explicit change that commits the new head and shows the gate table.
