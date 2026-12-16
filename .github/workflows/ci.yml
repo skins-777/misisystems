@@ -84,6 +84,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/install-minilm.mjs
+      - run: sudo apt-get install -y espeak-ng sox unzip
+      - run: node bench/fastspeech/install-deps.mjs
       - run: node scripts/gate.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

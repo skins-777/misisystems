@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fastspeechRegressions, loadGateReference, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
 
 const root = process.cwd();
 const heads = ['seek-head.json', 'web-head.json', 'navigation-head.json', 'video-head.json', 'target-head.json'];
@@ -71,13 +72,18 @@ function countTests(text) {
   return { pass: counts.pass, fail: counts.fail, skip: counts.skipped ?? 0 };
 }
 
-function measure(dir) {
+function measure(dir, { fastspeechMode = 'run' } = {}) {
   const before = digest(dir);
   const seekRun = run(['scripts/evaluate-seek.mjs'], dir);
   const practiceRun = run(['scripts/practice-navigation.mjs'], dir);
   const speechScript = join(dir, 'scripts/evaluate-speech-routing.mjs');
   let speechRun = { status: 0, stdout: '', stderr: '' };
   if (existsSync(speechScript)) speechRun = run(['scripts/evaluate-speech-routing.mjs'], dir);
+  let fastRun = { status: 0, stdout: '', stderr: '' };
+  const fastBench = join(dir, 'bench', 'fastspeech', 'run.mjs');
+  if (fastspeechMode === 'run' && existsSync(fastBench)) {
+    fastRun = run(['bench/fastspeech/run.mjs', '--ci'], dir);
+  }
   const testRun = run(['--test', ...testFiles(dir)], dir);
   if (digest(dir) !== before) {
     throw new Error(`Classifier heads in ${dir} changed during measurement. The gate does not retrain.`);
@@ -94,14 +100,28 @@ function measure(dir) {
     throw new Error(`Speech routing evaluation produced no score.\n${speechRun.stderr || speechRun.stdout}`);
   }
   if (!tests) throw new Error(`Test run produced no summary (exit ${testRun.status}).\n${testRun.stderr || testRun.stdout}`);
+  let fastspeech = null;
+  if (fastspeechMode === 'snapshot') {
+    fastspeech = loadGateReference(dir);
+  } else if (fastspeechMode === 'run' && existsSync(fastBench)) {
+    fastspeech = parseFastspeechGate(fastRun.stdout || '');
+    if (fastRun.status !== 0) {
+      throw new Error(`Fastspeech CI benchmark failed (exit ${fastRun.status}).\n${fastRun.stderr || fastRun.stdout}`);
+    }
+    if (!fastspeech) {
+      throw new Error(`Fastspeech CI benchmark produced no score.\n${fastRun.stderr || fastRun.stdout}`);
+    }
+  }
   return {
     seek,
     navigation,
     speechRouting,
+    fastspeech,
     tests,
     seekStatus: seekRun.status,
     practiceStatus: practiceRun.status,
     speechStatus: speechRun.status,
+    fastStatus: fastRun.status,
     testStatus: testRun.status
   };
 }
@@ -125,10 +145,13 @@ function measureMain() {
   try {
     linkDependency(join(root, 'node_modules'), join(dir, 'node_modules'));
     linkDependency(join(root, 'out'), join(dir, 'out'));
-    return measure(dir);
+    const fastCache = join(root, 'bench', 'fastspeech', '.cache');
+    if (existsSync(fastCache)) linkDependency(fastCache, join(dir, 'bench', 'fastspeech', '.cache'));
+    return measure(dir, { fastspeechMode: 'snapshot' });
   } finally {
     unlinkDependency(join(dir, 'node_modules'));
     unlinkDependency(join(dir, 'out'));
+    unlinkDependency(join(dir, 'bench', 'fastspeech', '.cache'));
     spawnSync('git', ['worktree', 'remove', '--force', dir], { cwd: root });
     rmSync(dir, { recursive: true, force: true });
   }
@@ -144,13 +167,14 @@ function compare(name, mainValue, headValue, { higherIsBetter }) {
 
 function failedRuns(side) {
   return side.testStatus !== 0 || side.tests.fail > 0 || side.seekStatus !== 0 || side.practiceStatus !== 0
-    || (side.speechRouting?.total > 0 && side.speechStatus !== 0);
+    || (side.speechRouting?.total > 0 && side.speechStatus !== 0)
+    || (side.fastspeech && side.fastStatus !== 0);
 }
 
 console.log('Measuring origin/main before this checkout, without retraining.');
 const main = measureMain();
 console.log('Measuring this checkout.');
-const head = measure(root);
+const head = measure(root, { fastspeechMode: 'run' });
 
 const rows = [
   compare('tests passed', main.tests.pass, head.tests.pass, { higherIsBetter: true }),
@@ -166,11 +190,27 @@ const rows = [
   compare('speech routing correct', main.speechRouting.correct, head.speechRouting.correct, { higherIsBetter: true }),
   compare('speech routing total', main.speechRouting.total, head.speechRouting.total, { higherIsBetter: true })
 ];
+if (!main.fastspeech && head.fastspeech) main.fastspeech = loadGateReference(root);
+if (main.fastspeech && head.fastspeech) {
+  const fmtWer = v => `${(v * 100).toFixed(2)}%`;
+  const dRouted = head.fastspeech.routed - main.fastspeech.routed;
+  const dWrong = head.fastspeech.wrongRoute - main.fastspeech.wrongRoute;
+  const dWer = (head.fastspeech.meanWer - main.fastspeech.meanWer) * 100;
+  const dCount = head.fastspeech.count - main.fastspeech.count;
+  rows.push(
+    `| fastspeech routed | ${main.fastspeech.routed} | ${head.fastspeech.routed} | ${dRouted > 0 ? `+${dRouted}` : String(dRouted)} |`,
+    `| fastspeech wrongRoute | ${main.fastspeech.wrongRoute} | ${head.fastspeech.wrongRoute} | ${dWrong > 0 ? `+${dWrong}` : String(dWrong)} |`,
+    `| fastspeech mean WER | ${fmtWer(main.fastspeech.meanWer)} | ${fmtWer(head.fastspeech.meanWer)} | ${dWer.toFixed(2)} pp |`,
+    `| fastspeech count | ${main.fastspeech.count} | ${head.fastspeech.count} | ${dCount > 0 ? `+${dCount}` : String(dCount)} |`
+  );
+  worse.push(...fastspeechRegressions(main.fastspeech, head.fastspeech));
+}
 
 if (head.tests.fail > 0 || head.testStatus !== 0) worse.push(`head tests failed (${head.tests.fail} reported, exit ${head.testStatus})`);
 if (head.seekStatus !== 0) worse.push(`seek evaluation exited ${head.seekStatus}`);
 if (head.practiceStatus !== 0) worse.push(`navigation practice exited ${head.practiceStatus}`);
 if (head.speechRouting.total > 0 && head.speechStatus !== 0) worse.push(`speech routing evaluation exited ${head.speechStatus}`);
+if (head.fastspeech && head.fastStatus !== 0) worse.push(`fastspeech CI benchmark exited ${head.fastStatus}`);
 
 const baseline = !worse.length && failedRuns(main)
   ? '\n\nMain still has failing checks. They are reported as the baseline. This checkout had to pass on its own.'
