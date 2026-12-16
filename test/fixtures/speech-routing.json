@@ -1,0 +1,20 @@
+[
+  {"phrase":"can you please open|a new tab in google chrome","result":"speech can you please open a new tab in google chrome","expect":"newtab"},
+  {"phrase":"click on the plus sign|at the top of the screen","result":"speech click on the plus sign at the top of the screen","expect":"new tab"},
+  {"phrase":"could you skip to|two minutes and thirty seconds","result":"speech could you skip to two minutes and thirty seconds","expect":"to 150"},
+  {"phrase":"can you click on my account|in the middle of the screen","result":"speech can you click on my account in the middle of the screen","expect":"account center"},
+  {"phrase":"skip forward|thirty seconds","result":"speech skip forward thirty seconds","expect":"by 30"},
+  {"phrase":"go back|ten seconds","result":"speech go back ten seconds","expect":"by -10"},
+  {"phrase":"jump to one twenty three","result":"speech jump to one twenty three","expect":"to 83"},
+  {"phrase":"move to the top right corner","result":"speech move to the top right corner","expect":"top right"},
+  {"phrase":"open a new tab","result":"speech open a new tab","expect":"newtab"},
+  {"phrase":"switch to the next tab","result":"speech switch to the next tab","expect":"next"},
+  {"phrase":"click the first account","result":"speech click the first account","expect":"first account"},
+  {"phrase":"skip to the beginning of the video","result":"speech skip to the beginning of the video","expect":"to 0"},
+  {"phrase":"go to the previous tab","result":"speech go to the previous tab","expect":"previous"},
+  {"phrase":"please do not open|a new tab","result":"speech please do not open a new tab","expect":"none"},
+  {"phrase":"watch me","result":"speech watch me","expect":"watch me"},
+  {"phrase":"yes and learn that","result":"speech yes and learn that","expect":"yes and learn that"},
+  {"phrase":"can you please open|a new tab in google chrome","result":"unclear can you please open a new tab in google chrome","expect":"newtab"},
+  {"phrase":"open a new tab","result":"alternative open a new tab","expect":"newtab"}
+]

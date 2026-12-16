@@ -2,25 +2,7 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {desktopRequest} from '../src/voice-actions.mjs';
-import {direction} from '../src/glide.mjs';
-import {describe} from '../src/screen-intent.mjs';
-
-function route(result){
-  if(!result||result.includes(' / ')) return 'split/empty';
-  const text=result.replace(/^(speech|alternative|unclear) /,'');
-  if(['watch me','yes and learn that'].includes(text)) return text;
-  const request=desktopRequest(text,true);
-  if(request?.kind==='named'){
-    const {label,location}=describe(request.text);
-    return [label,location].join(' ').trim();
-  }
-  if(request?.kind==='switchtab') return request.tab;
-  if(request?.kind==='seek') return (request.relative?'by ':'to ')+request.seconds;
-  if(request) return request.kind;
-  const place=direction(text);
-  return place?place.vertical+' '+place.horizontal:'none';
-}
+import {routeSpeechResult as route} from '../src/speech-routing.mjs';
 const expected=['newtab','new tab','to 150','account center','by 30','by -10','to 83','top right','newtab','next','first account','to 0','previous','none','watch me','yes and learn that'];
 const rows=JSON.parse(readFileSync('out/speech-eval.json','utf8').replace(/^\uFEFF/,''));
 function summary(title,data){
