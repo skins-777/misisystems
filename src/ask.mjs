@@ -240,6 +240,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
         const reply=await dialogue.respond(text,hwnd,uncertain,controls.results,current);
         if(!current()) return;
         if(reply?.message) return send('feedback',reply.message);
+        if(reply?.request?.kind==='videoTitle'){
+          stopFlight?.();
+          return pointer.previewVideo(reply.request.title,hwnd);
+        }
         if(reply?.request) return execute(reply.request,hwnd,reply.remember);
       }
       const browserCommand=browserRequest(text);

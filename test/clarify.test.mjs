@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {videoDialogue} from '../src/clarify.mjs';
 import {desktopActions} from '../src/desktop-actions.mjs';
 
-function conversation(){
+function conversation(page='a'){
   const d=videoDialogue();
-  return (text,page='a',window='1',low=false,current=true)=>
-    d.respond(text,window,low,async()=>page,()=>current);
+  return (text,next=page,window='1',low=false,current=true)=>
+    d.respond(text,window,low,async()=>next,()=>current);
 }
 test('ambiguous video selection only accepts a clear answer on the same page',async()=>{
   const ask=conversation();
@@ -34,6 +34,27 @@ test('only an explicitly taught and completed choice becomes a session shortcut'
   assert.ok((await conversation()(phrase)).message);
   await ask('forget video shortcuts');
   assert.ok((await ask(phrase)).message);
+});
+test('play that one, then spider man, resumes with that title',async()=>{
+  const ask=conversation(null);
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  assert.equal((await ask('spider man',null,'2')).message,'Window changed');
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  assert.equal(await ask('open youtube'),null);
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  assert.deepEqual(await ask('spider man'),{request:{kind:'videoTitle',title:'spider man'}});
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  assert.equal((await ask('cancel')).message,'Cancelled');
+  assert.equal(await ask('spider man'),null);
+});
+test('a saved item question expires after about fifteen seconds',async(t)=>{
+  t.mock.timers.enable({apis:['Date','setTimeout']});
+  const ask=conversation(null);
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  t.mock.timers.tick(15000);
+  assert.equal(await ask('spider man'),null);
+  assert.equal((await ask('play that one')).message,'Which item? Say its full name');
+  assert.equal((await ask('cancel')).message,'Cancelled');
 });
 test('guarded selection passes the results fingerprint to Windows',async()=>{
   const page='a'.repeat(43)+'=';
