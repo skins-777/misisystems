@@ -24,6 +24,12 @@ export function mediaRequest(raw,inYoutube=false){
   return index<0?null:{kind:'play',index};
 }
 
+export function repeatRequest(raw){
+  if(typeof raw!=='string') return false;
+  const text=requestBody(raw).toLowerCase().replace(/[?!.,'"]/g,'').trim();
+  return /^(?:do (?:that|it) again|that again|repeat(?: that| it)?|same thing again|once more|one more time)$/.test(text);
+}
+
 export function desktopRequest(raw,inYoutube=false){
   if(typeof raw!=='string'||raw.length>240||/[\r\n\0]/.test(raw)) return null;
   const commandBody=requestBody(raw)
