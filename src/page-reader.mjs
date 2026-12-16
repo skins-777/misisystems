@@ -22,7 +22,7 @@ export function shortNamedControlLabel(label){
 }
 
 export function screenControlListing(text){
-  return /^(?:what can i click(?: here)?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text)
+  return /^(?:what can i click(?: here)?|what (?:buttons|links|controls) (?:are )?(?:on (?:this|the) (?:page|screen)|here)|what are the (?:buttons|links|controls)(?: on (?:this|the) (?:page|screen))?|show (?:me )?(?:the )?(?:links|controls|buttons)|list (?:the )?(?:buttons|controls|links))$/.test(text)
     || screenAsk.test(text);
 }
 
