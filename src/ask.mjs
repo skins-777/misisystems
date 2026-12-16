@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
+import { codeExplainRequest, declinedOpenQuestion } from './code-question.mjs';
 
 function wakeMode(value,configured) {
   if(value==='natural'||value==='youtube') return 'natural';
@@ -27,7 +28,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -205,6 +206,20 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,test}) {
         if(lastAction && hwnd && hwnd!=='0' && hwnd!==lastAction.hwnd) return send('feedback','Window changed');
         if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
         return send('feedback','Nothing to repeat yet');
+      }
+      if(codeExplainRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        const reply=explainChange ? await explainChange() : null;
+        return send('feedback',reply || 'I can’t explain code changes here.');
+      }
+      const declined=declinedOpenQuestion(text);
+      if(declined){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        return send('feedback',declined);
       }
       const site=siteRequest(text);
       if(site){
