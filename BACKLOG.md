@@ -45,7 +45,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 - ~~**On-page control listing phrasing.**~~ “What buttons are on this page?”, “what links are here?”, and “what are the controls on this screen?” list visible controls through the page reader like “what can I click here?” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 - **Local declines for common chit-chat.** Weather, time, and jokes already get a spoken decline; extend the same pattern to volume, mouse location, and similar non-commands so natural mode does not fall through to MiniLM unknown.
-- **Page-reader continuations.** “Read the rest” and “read on” should continue chunked page reading like “read more”.
+- ~~**Page-reader continuations.**~~ “Read the rest” and “read on” continue chunked page reading like “read more” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 
 ## Checked, 2026-12-16
 
