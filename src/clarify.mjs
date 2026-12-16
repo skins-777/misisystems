@@ -29,7 +29,7 @@ export function videoDialogue(){
     if(previous && /^(?:cancel|stop|no|never mind|nevermind)$/.test(text)) return {message:'Cancelled'};
     const alias=/^(?:play|open|watch) my (?:usual|usual pick|usual video|favorite|default)$/.test(text);
     const vague=/^(?:play|watch|open|click)(?: on)? (?:it|that|this|one|(?:the |a |this |that )?(?:video|result|one|clip))$/.test(text);
-    const answer=previous && !previous.asked && /^(?:i meant |play |pick |click )?(?:the )?(?:(?:video |result )?(?:number )?)?(top|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|six|seven|eight|nine|ten|10|[1-9])(?: one| video| result)?( and remember that)?$/.exec(text);
+    const answer=previous && !previous.asked && /^(?:i meant |play |pick |click )?(?:the )?(?:(?:video |result )?(?:number )?)?(top|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|six|seven|eight|nine|ten|10|[1-9]|other)(?: one| video| result)?( and remember that)?$/.exec(text);
     // "Which item? Say its full name" has no results page. The next utterance
     // is the title, unless it is a cancel, a fresh command, or the window changed.
     if(previous?.asked==='item' && previous.until>Date.now() && !alias && !vague && !desktopRequest(text)){
@@ -48,7 +48,8 @@ export function videoDialogue(){
       return {message:'Which item? Say its full name'};
     }
     if(answer && !uncertain){
-      const index=videoCandidate('play video '+answer[1],true).index;
+      const pick=answer[1]==='other'?'second':answer[1];
+      const index=videoCandidate('play video '+pick,true).index;
       const save=previous.alias && answer[2];
       return {request:{kind:'play',index,page},remember:save?()=>choices.set(previous.alias,index):null};
     }

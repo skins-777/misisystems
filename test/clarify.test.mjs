@@ -16,6 +16,8 @@ test('ambiguous video selection only accepts a clear answer on the same page',as
     assert.ok((await ask(...args)).message);
   }
   assert.equal((await ask('the third one')).request.index,2);
+  assert.equal((await ask('play that one')).message,'Which video? Say first, second…');
+  assert.equal((await ask('the other one')).request.index,1);
   assert.equal(await ask('play that one','a','1',false,false),null);
   assert.equal(await ask('first'),null);
   assert.ok((await ask('play it',null)).message);

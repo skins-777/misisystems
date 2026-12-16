@@ -2,7 +2,7 @@
 
 Ordered by impact. Verify an item before changing code. Do not widen a pull request to the next item.
 
-1. **Conversation memory is partial.** `ask.mjs` now keeps the last executed voice command across idle timeouts so "do that again" and similar phrases can replay scroll, tab, and media actions. `sleep()` still clears dialogue, pointer context, and `heard`. Follow-ups like "the other one", "no, that tab", or corrections after a completed action still need structured memory.
+1. **Conversation memory is partial.** `ask.mjs` keeps the last executed voice command across idle timeouts so "do that again" and similar phrases can replay scroll, tab, and media actions. Pending tab confirmations accept "the other tab" and related corrections; ambiguous video picks accept "the other one" as the second result. `sleep()` still clears dialogue, pointer context, and `heard`. Corrections after an action has already completed (not while a yes/no prompt is open) still need structured memory.
 
 2. **Open-ended questions fall through to unknown.** "explain this code", "what does this do", and "what time is it" are explicit `unknown` examples in `src/intent.mjs`. A spoken question never reaches the deterministic diff explanations. The gesture interpreter misses, and Mochi answers with a shrug or `Heard …`. The README still lists explain-back as future work. Prefer a local deterministic reply, or a clear "I can't explain that yet", over treating the question as a gesture.
 
