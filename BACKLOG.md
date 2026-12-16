@@ -92,18 +92,18 @@ When the weights are public, the license is accepted, and a Windows build exists
 | whisper.cpp tiny.en | 75 | MIT | 24.8% | 10/16 | 21.1% | 11/16 | 26.9% | 9/16 | 34.4% | 7/16 | 326 |
 | whisper.cpp base.en | 142 | MIT | 15.9% | 12/16 | 18.9% | 10/16 | 27.9% | 6/16 | 28.6% | 9/16 | 564 |
 | whisper.cpp small.en | 466 | MIT | 9.2% | 12/16 | 8.6% | 12/16 | 14.6% | 11/16 | 18.2% | 9/16 | 1893 |
-| whisper large-v3-turbo q5 | 548 | MIT | *(full matrix pending)* | | | | | | | | ~18100 (1.0× spot; first clip includes load) |
+| whisper large-v3-turbo q5 | 548 | MIT | 9.2% | 12/16 | 8.3% | 13/16 | 11.4% | 12/16 | 16.7% | 12/16 | 17952 |
 | Parakeet 110M int8 | 99 | CC-BY-4.0 | 24.9% | 7/16 | 25.6% | 6/16 | 35.0% | 5/16 | 37.1% | 4/16 | 83 |
 | Parakeet TDT 0.6B v2 int8 | 460 | CC-BY-4.0 | 11.4% | 13/16 | 11.4% | 13/16 | 11.7% | 11/16 | 43.9% | 11/16 | 349 |
 | Moonshine Tiny quant | 29 | MIT | 19.2% | 9/16 | 29.7% | 5/16 | 42.3% | 7/16 | 34.1% | 7/16 | 64 |
 | Zipformer stream 20M int8 | 122 | Apache-2.0 | 87.3% | 1/16 | 87.3% | 1/16 | 91.8% | 1/16 | 92.8% | 0/16 | 208 |
 
-**Not run in matrix:** distil-whisper (no whisper.cpp build); Kyutai STT (no Windows CPU decoder wired); turbo row WER/routing across tiers finishing in a background `run.mjs --models whisper-turbo-q5` merge.
+**Not run in matrix:** distil-whisper (no whisper.cpp build); Kyutai STT (no Windows CPU decoder wired).
 
 **Recommendations**
 
 - **Best under ~100 MB:** **Moonshine Tiny (quantized, ~29 MB)** — fastest median latency and better 1.0× routing than Parakeet 110M, but both beat Vosk small on routing only when you ignore Vosk’s `unclear` gate (whisper/sherpa rows always emit `speech …`).
-- **Best overall on CPU with median under ~1 s:** **whisper.cpp tiny.en** (326 ms, 10/16 routed at 1.0×, holds 7/16 at 1.75×) or **Parakeet 0.6B v2 int8** (349 ms, **13/16 at 1.0×–1.25×**, **11/16 at 1.5×–1.75×** with rising WER at 1.75×). **small.en** wins WER but ~1.9 s median. **large-v3-turbo q5** is too slow for live use on this CPU (~18 s/clip at 1.0× after warm-up).
+- **Best overall on CPU with median under ~1 s:** **whisper.cpp tiny.en** (326 ms, 10/16 routed at 1.0×, holds 7/16 at 1.75×) or **Parakeet 0.6B v2 int8** (349 ms, **13/16 at 1.0×–1.25×**, **11/16 at 1.5×–1.75×** with rising WER at 1.75×). **small.en** wins WER but ~1.9 s median. **large-v3-turbo q5** matches **small.en** WER/routing on this bench (e.g. 12/16 at 1.75×, 16.7% WER) but **~18 s median per clip** on this CPU — offline second-pass only.
 - **Fine-tuning:** **Yes, still worth it** for the fast tiers. The gap at **1.5×/1.75×** remains large for Vosk and Moonshine; Parakeet 0.6B keeps routing count but **WER spikes at 1.75×** (43.9%), so text is often wrong even when a route matches. Target **Parakeet 0.6B** or **whisper-small** with phrase-aware fine-tuning on espeak/Piper fast speech plus real `private/` clips.
 - **Good enough without fine-tuning?** **Parakeet 0.6B int8** is the only decoder tested here that is close on **routing** at 1.5×–1.75× without abandoning sub-second latency; it is not “done” for natural Mochi phrases until WER at 1.75× improves. Keeping **Vosk small live + Parakeet second listen** is the pragmatic stack.
 
