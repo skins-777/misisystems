@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   runTestsRequest, runPackageScriptRequest, testOutputRequest, testOutputMoreRequest,
+  commandOutputTarget, commandOutputMoreTarget,
   resolveTestCommand, resolvePackageScript, summarizeTestOutput,
   spokenTestDetail, speakTestOutputPage, testLogPlain,
   repoDisplayName,
@@ -103,6 +104,35 @@ test('test-output follow-ups are recognized separately from starting a run', () 
     assert.equal(testOutputRequest(phrase), true, phrase);
   }
   assert.equal(testOutputRequest('run tests'), false);
+});
+
+test('build and lint output follow-ups are recognized separately from test output', () => {
+  for (const [phrase, script] of [
+    ['read build output', 'build'],
+    ['read the build output', 'build'],
+    ['what did the build say', 'build'],
+    ['summarize the build results', 'build'],
+    ['read lint output', 'lint'],
+    ['what did the linter say', 'lint'],
+    ['read typecheck output', 'typecheck'],
+    ['read check output', 'check'],
+    ['Mochi read build output', 'build'],
+  ]) {
+    assert.equal(commandOutputTarget(phrase), script, phrase);
+  }
+  for (const phrase of [
+    'read test output',
+    'read build and test output',
+    'read output',
+    'what did it say',
+    'run build',
+  ]) {
+    assert.notEqual(commandOutputTarget(phrase), 'build', phrase);
+  }
+  assert.equal(commandOutputTarget('read test output'), 'test');
+  assert.equal(commandOutputMoreTarget('read more build output'), 'build');
+  assert.equal(commandOutputMoreTarget('read more test output'), 'test');
+  assert.equal(commandOutputMoreTarget('read more lint output'), 'lint');
 });
 
 test('spokenTestDetail includes failure context after a failed run', () => {
@@ -215,6 +245,11 @@ test('speakTestOutputPage chunks long logs and finishes short output in one pass
   assert.equal(once.atEnd, true);
   assert.ok(once.speech.includes('boom'));
 
+  const buildOk = { summary: 'Build finished.', stdout: 'compiled main.js', stderr: '', code: 0 };
+  const buildSpeech = speakTestOutputPage(buildOk, 0, 'build');
+  assert.match(buildSpeech.speech, /Build finished/i);
+  assert.doesNotMatch(buildSpeech.speech, /Tests passed/i);
+
   const words = Array.from({ length: 90 }, (_, i) => `line${i}`).join(' ');
   const long = {
     summary: 'Tests failed. Check output.',
@@ -240,6 +275,33 @@ test('speakTestOutputPage chunks long logs and finishes short output in one pass
     if (page.atEnd) break;
   }
   assert.ok(chunks >= 2);
+});
+
+test('repo task dialogue reads build output only after a build run', async () => {
+  const spoken = [];
+  const dialogue = repoTaskDialogue({
+    say: text => spoken.push(text),
+    runTests: async () => ({
+      summary: 'Tests passed.',
+      stdout: 'ok 1',
+      stderr: '',
+      code: 0,
+    }),
+    runPackageScript: async script => ({
+      summary: script === 'build' ? 'Build finished.' : `${script} finished.`,
+      stdout: script === 'build' ? 'compiled main.js' : `${script} ok`,
+      stderr: '',
+      code: 0,
+    }),
+    repoName: () => 'demo-repo',
+  });
+  assert.equal(dialogue.respond('run build'), true);
+  assert.equal(dialogue.respond('yes'), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dialogue.respond('read build output'), true);
+  assert.match(spoken.at(-1), /compiled main|Build finished/);
+  assert.equal(dialogue.respond('read test output'), true);
+  assert.match(spoken.at(-1), /run the tests/i);
 });
 
 test('repo task dialogue pages through long stored test output', async () => {
