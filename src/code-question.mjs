@@ -36,6 +36,9 @@ const chooseGitRepository =
 const chooseGitRepositoryAndBeginWalkthrough =
   /^(?:(?:choose|pick|select) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)? and (?:then )?(?:explain my changes|walk me through my changes|start explaining(?: my changes)?|begin (?:my |the )?code walkthrough))$/;
 
+const chooseGitRepositoryAndRunTests =
+  /^(?:(?:choose|pick|select) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)? and (?:then )?(?:run (?:the )?tests|run unit tests|run the test suite))$/;
+
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;
 
@@ -111,6 +114,11 @@ export function chooseGitRepositoryRequest(raw) {
 export function chooseGitRepositoryAndBeginWalkthroughRequest(raw) {
   if (typeof raw !== 'string') return false;
   return chooseGitRepositoryAndBeginWalkthrough.test(normalize(raw));
+}
+
+export function chooseGitRepositoryAndRunTestsRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return chooseGitRepositoryAndRunTests.test(normalize(raw));
 }
 
 export function openFirstChangedFileRequest(raw) {

@@ -24,7 +24,8 @@ import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
   namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, openFirstChangedFileRequest,
-  chooseGitRepositoryRequest, chooseGitRepositoryAndBeginWalkthroughRequest, firstChangedFile,
+  chooseGitRepositoryRequest, chooseGitRepositoryAndBeginWalkthroughRequest, chooseGitRepositoryAndRunTestsRequest,
+  firstChangedFile,
   beginChangesWalkthroughRequest,
 } from './code-question.mjs';
 
@@ -35,7 +36,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepositoryAndBeginWalkthrough,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepositoryAndBeginWalkthrough,chooseGitRepositoryAndRunTests,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -264,6 +265,21 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
           ? await chooseGitRepositoryAndBeginWalkthrough()
           : null;
         return send('feedback',reply || 'I can’t pick a repository and explain changes here.');
+      }
+      if(chooseGitRepositoryAndRunTestsRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        if(!chooseGitRepositoryAndRunTests){
+          return send('feedback','I can’t pick a repository and run tests here.');
+        }
+        const reply=await chooseGitRepositoryAndRunTests();
+        if(reply && typeof reply === 'object' && reply.confirmRunTests){
+          repoTasks.queueRunTests(reply.intro);
+          return;
+        }
+        return send('feedback',reply || 'I can’t pick a repository and run tests here.');
       }
       if(chooseGitRepositoryRequest(text)){
         pointer.reset();
