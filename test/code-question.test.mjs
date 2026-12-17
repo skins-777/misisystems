@@ -26,10 +26,27 @@ test('spoken code questions are recognized after wake-word and politeness stripp
 });
 
 test('unsupported open questions get a clear decline instead of a gesture shrug', () => {
-  for (const phrase of ['what time is it', 'what is the weather', 'tell me a joke']) {
+  for (const phrase of [
+    'what time is it',
+    'what is the weather',
+    "what's the weather",
+    "how's the weather",
+    'tell me about the weather',
+    'tell me a joke',
+    'where is my mouse',
+    'where is the cursor',
+    'turn up the volume',
+    'turn down the volume',
+    'increase volume',
+    'turn the volume up',
+    'Raise the volume a little',
+    'what is two plus two',
+  ]) {
     assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
   }
-  assert.equal(declinedOpenQuestion('explain this code'), null);
+  for (const phrase of ['explain this code', 'open youtube', 'zoom in', 'where is save']) {
+    assert.equal(declinedOpenQuestion(phrase), null, phrase);
+  }
 });
 
 test('diff voice answers cycle through the current file’s stops', async () => {
