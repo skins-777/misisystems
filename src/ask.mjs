@@ -23,7 +23,8 @@ import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
-  namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, chooseGitRepositoryRequest,
+  namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, openFirstChangedFileRequest,
+  chooseGitRepositoryRequest, firstChangedFile,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -260,6 +261,14 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         repoTasks.reset();
         const reply=chooseGitRepository ? await chooseGitRepository() : null;
         return send('feedback',reply || 'Repository picker is not available here.');
+      }
+      if(openFirstChangedFileRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=openChangedFile ? await openChangedFile(firstChangedFile) : null;
+        return send('feedback',reply || 'I can’t open files here.');
       }
       const openFileHint=openChangedFileHint(text);
       if(openFileHint!==null){

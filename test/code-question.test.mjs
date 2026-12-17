@@ -6,7 +6,8 @@ import {
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, formatChangeSummary,
   chooseGitRepositoryRequest,
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
-  nextDiffStep, openChangedFileHint, prevDiffStep, repeatDiffStep, activeChangedFile,
+  nextDiffStep, openChangedFileHint, openFirstChangedFileRequest, prevDiffStep, repeatDiffStep,
+  activeChangedFile, firstChangedPath,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -90,6 +91,34 @@ test('spoken choose-repo phrases are recognized without matching open-file hints
     assert.equal(chooseGitRepositoryRequest(phrase), false, phrase);
   }
   assert.equal(openChangedFileHint('choose git repository'), null);
+});
+
+test('open-first-changed-file phrasing is recognized before generic open-file hints', () => {
+  for (const phrase of [
+    'open first changed file',
+    'open the first changed file',
+    'open my first change',
+    'open the first file that changed',
+    'Mochi open first changed file',
+  ]) {
+    assert.equal(openFirstChangedFileRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'open checkout.ts',
+    'open this file',
+    'open the repository',
+    'choose git repository',
+    'open first tab',
+  ]) {
+    assert.equal(openFirstChangedFileRequest(phrase), false, phrase);
+  }
+});
+
+test('firstChangedPath picks the first diff file in walkthrough order', () => {
+  const files = [{ path: 'lib/a.mjs' }, { path: 'src/b.ts' }];
+  assert.equal(firstChangedPath(files), 'lib/a.mjs');
+  assert.equal(firstChangedPath([]), null);
+  assert.equal(firstChangedPath(null), null);
 });
 
 test('spoken requests open the diff viewer without stepping the walkthrough', () => {

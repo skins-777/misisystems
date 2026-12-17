@@ -2,6 +2,7 @@ import { basename, extname } from 'node:path';
 import { requestBody } from './navigation.mjs';
 
 export const activeChangedFile = Symbol('activeChangedFile');
+export const firstChangedFile = Symbol('firstChangedFile');
 
 function normalize(raw) {
   return requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
@@ -46,6 +47,9 @@ const namedChangeExplainAlt =
 
 const openChangedFilePhrase =
   /^(?:open|switch to) (?:the )?(?:file )?(.+)$/;
+
+const openFirstChangedFilePhrase =
+  /^(?:open (?:the )?first (?:changed )?file|open (?:my )?first change|open (?:the )?first file that changed)$/;
 
 const blockedOpenHints = new Set([
   'chrome', 'google chrome', 'the chrome', 'youtube', 'google', 'diff viewer', 'the diff viewer',
@@ -96,6 +100,15 @@ export function codeDiffViewerRequest(raw) {
 export function chooseGitRepositoryRequest(raw) {
   if (typeof raw !== 'string') return false;
   return chooseGitRepository.test(normalize(raw));
+}
+
+export function openFirstChangedFileRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return openFirstChangedFilePhrase.test(normalizeNamedFile(raw));
+}
+
+export function firstChangedPath(files) {
+  return files?.length ? files[0].path : null;
 }
 
 export function formatChangeSummary(files, steps) {
