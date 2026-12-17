@@ -4,7 +4,8 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  runTestsRequest, testOutputRequest, resolveTestCommand, summarizeTestOutput, spokenTestDetail,
+  runTestsRequest, testOutputRequest, testOutputMoreRequest, resolveTestCommand, summarizeTestOutput,
+  spokenTestDetail, speakTestOutputPage, testLogPlain,
   repoDisplayName,
 } from '../src/repo-tasks.mjs';
 import { repoTaskDialogue } from '../src/repo-task-dialogue.mjs';
@@ -125,4 +126,83 @@ test('read test output without a prior run explains what is missing', () => {
 
 test('repoDisplayName uses the folder basename', () => {
   assert.equal(repoDisplayName('C:\\work\\misisystems'), 'misisystems');
+});
+
+test('test-output paging phrases are recognized separately from the first read', () => {
+  for (const phrase of [
+    'read more test output',
+    'read the rest of the test output',
+    'continue test output',
+    'more test output',
+    'next part of the test log',
+    'Mochi read more test output',
+  ]) {
+    assert.equal(testOutputMoreRequest(phrase), true, phrase);
+  }
+  assert.equal(testOutputMoreRequest('read more'), false);
+  assert.equal(testOutputMoreRequest('read test output'), false);
+});
+
+test('speakTestOutputPage chunks long logs and finishes short output in one pass', () => {
+  const short = {
+    summary: 'Tests failed. AssertionError: boom',
+    stdout: 'not ok 1\nAssertionError: boom',
+    stderr: '',
+    code: 1,
+  };
+  const once = speakTestOutputPage(short, 0);
+  assert.equal(once.atEnd, true);
+  assert.ok(once.speech.includes('boom'));
+
+  const words = Array.from({ length: 90 }, (_, i) => `line${i}`).join(' ');
+  const long = {
+    summary: 'Tests failed. Check output.',
+    stdout: words,
+    stderr: '',
+    code: 1,
+  };
+  const first = speakTestOutputPage(long, 0);
+  assert.equal(first.atEnd, false);
+  assert.match(first.speech, /Tests failed/);
+  assert.ok(first.nextOffset > 0);
+  assert.ok(first.speech.length <= 450);
+
+  const second = speakTestOutputPage(long, first.nextOffset);
+  assert.ok(second.speech.includes('line'));
+  const plain = testLogPlain(long.stdout, long.stderr);
+  let offset = 0;
+  let chunks = 0;
+  while (offset < plain.length && chunks < 20) {
+    const page = speakTestOutputPage(long, offset);
+    offset = page.nextOffset;
+    chunks += 1;
+    if (page.atEnd) break;
+  }
+  assert.ok(chunks >= 2);
+});
+
+test('repo task dialogue pages through long stored test output', async () => {
+  const spoken = [];
+  const words = Array.from({ length: 100 }, (_, i) => `fail-${i}`).join(' ');
+  const dialogue = repoTaskDialogue({
+    say: text => spoken.push(text),
+    runTests: async () => ({
+      summary: 'Tests failed. Many errors.',
+      stdout: words,
+      stderr: '',
+      code: 1,
+    }),
+    repoName: () => 'demo-repo',
+  });
+  assert.equal(dialogue.respond('run tests'), true);
+  assert.equal(dialogue.respond('yes'), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dialogue.respond('read test output'), true);
+  const first = spoken.at(-1);
+  assert.match(first, /Many errors|fail-0/);
+
+  assert.equal(dialogue.respond('read more test output'), true);
+  const second = spoken.at(-1);
+  assert.notEqual(second, first);
+  assert.match(second, /fail-/);
 });

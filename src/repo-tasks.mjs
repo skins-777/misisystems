@@ -15,6 +15,11 @@ const runTestsPhrase =
 const testOutputPhrase =
   /^(?:read(?: the)? test output|what did the tests say|what were the test results|summarize(?: the)? test results?)$/;
 
+const testOutputMorePhrase =
+  /^(?:read more test output|read the rest of the test output|continue test output|more test output|next part of the test log)$/;
+
+export const testOutputChunkSize = 400;
+
 export function runTestsRequest(raw) {
   if (typeof raw !== 'string') return false;
   const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
@@ -25,6 +30,46 @@ export function testOutputRequest(raw) {
   if (typeof raw !== 'string') return false;
   const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
   return testOutputPhrase.test(text);
+}
+
+export function testOutputMoreRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+  return testOutputMorePhrase.test(text);
+}
+
+export function testLogPlain(stdout, stderr) {
+  return `${stdout || ''}\n${stderr || ''}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join(' ');
+}
+
+function chunkPlainLog(plain, offset) {
+  if (offset >= plain.length) {
+    return { speech: 'End of test output.', nextOffset: offset, atEnd: true };
+  }
+  let end = Math.min(offset + testOutputChunkSize, plain.length);
+  if (end < plain.length) {
+    const space = plain.lastIndexOf(' ', end);
+    if (space > offset + 80) end = space;
+  }
+  const next = end + (plain[end] === ' ' ? 1 : 0);
+  const speech = plain.slice(offset, end) + (end < plain.length ? '…' : '');
+  return { speech, nextOffset: next, atEnd: next >= plain.length };
+}
+
+export function speakTestOutputPage(run, offset = 0) {
+  const plain = testLogPlain(run.stdout, run.stderr);
+  if (!plain) {
+    return { speech: run.summary || 'No test output.', nextOffset: 0, atEnd: true };
+  }
+  if (offset === 0 && plain.length <= testOutputChunkSize) {
+    return { speech: spokenTestDetail(run), nextOffset: plain.length, atEnd: true };
+  }
+  if (offset === 0) {
+    const chunk = chunkPlainLog(plain, 0);
+    const prefix = run.summary ? `${run.summary} ` : '';
+    return { speech: `${prefix}${chunk.speech}`, nextOffset: chunk.nextOffset, atEnd: chunk.atEnd };
+  }
+  return chunkPlainLog(plain, offset);
 }
 
 export function repoDisplayName(folder) {

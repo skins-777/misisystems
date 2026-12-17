@@ -1,4 +1,4 @@
-import { runTestsRequest, testOutputRequest, spokenTestDetail } from './repo-tasks.mjs';
+import { runTestsRequest, testOutputRequest, testOutputMoreRequest, speakTestOutputPage } from './repo-tasks.mjs';
 
 const confirmYes = /^(?:yes|yeah|yep|yes please|go ahead|confirm)$/;
 const confirmNo = /^(?:no|cancel|stop|forget it|never mind|nevermind)$/;
@@ -6,10 +6,23 @@ const confirmNo = /^(?:no|cancel|stop|forget it|never mind|nevermind)$/;
 export function repoTaskDialogue({ say, runTests, repoName }) {
   let pending;
   let lastRun = null;
+  let testReadOffset = 0;
 
   function reset() {
     pending = null;
     lastRun = null;
+    testReadOffset = 0;
+  }
+
+  function speakTestOutput(fromOffset) {
+    if (!lastRun || typeof lastRun === 'string') {
+      say('No test output yet. Say run the tests first.');
+      return true;
+    }
+    const page = speakTestOutputPage(lastRun, fromOffset);
+    testReadOffset = page.nextOffset;
+    say(page.speech);
+    return true;
   }
 
   function wanted(text) {
@@ -28,13 +41,16 @@ export function repoTaskDialogue({ say, runTests, repoName }) {
   }
 
   function respond(text) {
-    if (testOutputRequest(text)) {
+    if (testOutputMoreRequest(text)) {
       if (!lastRun || typeof lastRun === 'string') {
         say('No test output yet. Say run the tests first.');
         return true;
       }
-      say(spokenTestDetail(lastRun));
-      return true;
+      return speakTestOutput(testReadOffset);
+    }
+    if (testOutputRequest(text)) {
+      testReadOffset = 0;
+      return speakTestOutput(0);
     }
     if (pending && confirmNo.test(text)) {
       pending = null;
@@ -57,6 +73,7 @@ export function repoTaskDialogue({ say, runTests, repoName }) {
         return;
       }
       lastRun = result;
+      testReadOffset = 0;
       say(result.summary);
     })();
     return true;
