@@ -2,7 +2,9 @@ import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'elect
 import { join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
-import { formatChangeSummary, nextDiffStep, prevDiffStep, repeatDiffStep } from './code-question.mjs';
+import {
+  activeChangedFile, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
+} from './code-question.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -11,11 +13,49 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
   };
 
-  async function summarizeChanges() {
+  async function resolveChangedFile(data, hint) {
+    if (hint != null) {
+      const path = hint === activeChangedFile
+        ? (await activeFile(data.files))?.path
+        : matchChangedFile(hint, data.files);
+      if (!path) {
+        return {
+          error: hint === activeChangedFile
+            ? (folder
+              ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
+              : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.')
+            : 'I could not match that name to a changed file.',
+        };
+      }
+      const file = data.files.find(f => f.path === path);
+      return file ? { file } : { error: 'That file is not in the current diff.' };
+    }
+    if (progress) {
+      const file = data.files.find(f => f.path === progress.file);
+      if (file) return { file };
+    }
+    const file = await activeFile(data.files);
+    if (!file) {
+      return {
+        error: folder
+          ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
+          : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.',
+      };
+    }
+    return { file };
+  }
+
+  async function summarizeChanges(fileHint) {
     if (busy || viewer.isVisible() || asking()) return null;
     busy = true;
     try {
       const data = folder ? await readRepository(folder) : await readSample();
+      if (!data.files.length) return 'No changed lines yet.';
+      if (fileHint != null) {
+        const resolved = await resolveChangedFile(data, fileHint);
+        if (resolved.error) return resolved.error;
+        return formatChangeSummary([resolved.file], data.steps);
+      }
       return formatChangeSummary(data.files, data.steps);
     } catch {
       return 'Unable to read the change. Check Git, your repository and Windows OCR.';
@@ -24,16 +64,15 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     }
   }
 
-  async function explainChange(mode = 'next') {
+  async function explainChange(mode = 'next', fileHint) {
     if (busy || viewer.isVisible() || asking()) return null;
     busy = true;
     try {
       const data = folder ? await readRepository(folder) : await readSample();
       if (!data.files.length) return 'No changed lines yet. Save a tracked file or stage a new one.';
-      const file = await activeFile(data.files);
-      if (!file) return folder
-        ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
-        : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.';
+      const resolved = await resolveChangedFile(data, fileHint);
+      if (resolved.error) return resolved.error;
+      const file = resolved.file;
       if (mode === 'restart') progress = null;
       let step;
       if (mode === 'repeat') {
@@ -41,6 +80,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
         if (!step) return 'Nothing to repeat yet. Ask me to explain this code first.';
         return step.explanation;
       }
+      if (fileHint != null && progress?.file && progress.file !== file.path) progress = null;
       step = mode === 'previous'
         ? prevDiffStep(data.steps, progress, file.path)
         : nextDiffStep(data.steps, progress, file.path);

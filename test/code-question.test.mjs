@@ -4,7 +4,7 @@ import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeExplainRepeatRequest, formatChangeSummary, declinedOpenQuestion, idleDismissReply,
-  nextDiffStep, prevDiffStep, repeatDiffStep,
+  namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -27,6 +27,41 @@ test('spoken code questions are recognized after wake-word and politeness stripp
   ]) {
     assert.equal(codeExplainRequest(phrase), false, phrase);
   }
+});
+
+test('named changed-file phrases extract a file hint', () => {
+  for (const [phrase, hint] of [
+    ['explain changes in checkout.ts', 'checkout.ts'],
+    ['walk me through changes in checkout', 'checkout'],
+    ['what changed in lib/util.mjs', 'lib/util.mjs'],
+    ['explain src/checkout.ts changes', 'src/checkout.ts'],
+    ['Mochi what changed in checkout.ts', 'checkout.ts'],
+  ]) {
+    assert.equal(namedChangeFileHint(phrase), hint, phrase);
+  }
+  for (const phrase of ['explain this code', 'what files changed', 'next change', 'what changed in this repo']) {
+    assert.equal(namedChangeFileHint(phrase), null, phrase);
+  }
+});
+
+test('what changed in a named file is recognized separately from the full inventory', () => {
+  for (const phrase of ['what changed in checkout.ts', 'what changed in checkout', "what's changed in util.mjs"]) {
+    assert.equal(namedChangeSummaryRequest(phrase), true, phrase);
+  }
+  assert.equal(namedChangeSummaryRequest('what files changed'), false);
+});
+
+test('spoken file hints resolve against the current diff file list', () => {
+  const files = [
+    { path: 'src/checkout.ts', start: 0 },
+    { path: 'lib/helpers.mjs', start: 3 },
+  ];
+  assert.equal(matchChangedFile('checkout.ts', files), 'src/checkout.ts');
+  assert.equal(matchChangedFile('checkout', files), 'src/checkout.ts');
+  assert.equal(matchChangedFile('helpers', files), 'lib/helpers.mjs');
+  assert.equal(matchChangedFile('lib/helpers.mjs', files), 'lib/helpers.mjs');
+  assert.equal(matchChangedFile('missing.ts', files), null);
+  assert.equal(matchChangedFile('helpers', [{ path: 'a/helpers.ts' }, { path: 'b/helpers.ts' }]), null);
 });
 
 test('spoken change inventory questions are recognized locally', () => {
