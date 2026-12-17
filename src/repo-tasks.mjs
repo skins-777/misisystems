@@ -12,10 +12,19 @@ const maxOutputChars = 120_000;
 const runTestsPhrase =
   /^(?:run (?:the )?tests|run unit tests|run the test suite|run pnpm test|run npm test)$/;
 
+const testOutputPhrase =
+  /^(?:read(?: the)? test output|what did the tests say|what were the test results|summarize(?: the)? test results?)$/;
+
 export function runTestsRequest(raw) {
   if (typeof raw !== 'string') return false;
   const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
   return runTestsPhrase.test(text);
+}
+
+export function testOutputRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+  return testOutputPhrase.test(text);
 }
 
 export function repoDisplayName(folder) {
@@ -54,6 +63,17 @@ export function summarizeTestOutput(stdout, stderr, code) {
   return `Tests failed. ${detail}`;
 }
 
+export function spokenTestDetail({ stdout = '', stderr = '', code }) {
+  const summary = summarizeTestOutput(stdout, stderr, code);
+  if (code === 0 && !/\bfail\b|not ok\b/i.test(`${stdout}\n${stderr}`)) return summary;
+  const lines = `${stdout}\n${stderr}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const hits = lines.filter(l => /fail|not ok|assert|✖|✗|error/i.test(l));
+  const detail = (hits.length ? hits : lines.slice(-5)).join(' ').replace(/\s+/g, ' ').trim();
+  if (!detail || detail === summary) return summary;
+  const merged = `${summary} ${detail}`;
+  return merged.length > 420 ? `${merged.slice(0, 417)}…` : merged;
+}
+
 export async function runTestCommand(spec, run = exec) {
   const { command, args, cwd } = spec;
   try {
@@ -63,7 +83,9 @@ export async function runTestCommand(spec, run = exec) {
       maxBuffer: maxOutputChars,
       windowsHide: true,
     });
-    return summarizeTestOutput(stdout, stderr, 0);
+    const out = stdout?.toString?.() ?? '';
+    const err = stderr?.toString?.() ?? '';
+    return { summary: summarizeTestOutput(out, err, 0), stdout: out, stderr: err, code: 0 };
   } catch (error) {
     const stdout = error.stdout?.toString?.() ?? '';
     const stderr = error.stderr?.toString?.() ?? '';
@@ -71,7 +93,7 @@ export async function runTestCommand(spec, run = exec) {
     if (/ENOENT/.test(String(error))) {
       return `Could not run ${command}. Install it or run tests from a terminal.`;
     }
-    return summarizeTestOutput(stdout, stderr, code);
+    return { summary: summarizeTestOutput(stdout, stderr, code), stdout, stderr, code };
   }
 }
 
