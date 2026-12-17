@@ -107,6 +107,28 @@ export function runPackageScriptRequest(raw) {
   return script;
 }
 
+function readOutputTailMatches(tail, kind) {
+  if (tail === 'read output' || tail === 'read the output') return true;
+  if (kind === 'test') return testOutputPhrase.test(tail);
+  return packageScriptOutputPhrases[kind]?.test(tail) ?? false;
+}
+
+/** Run a whitelisted repo command, then read its stored output after one yes confirmation. */
+export function runThenReadOutputRequest(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = normalizeRepoVoice(raw);
+  const parts = text.split(/\s+(?:and\s+then|then|and)\s+/);
+  if (parts.length !== 2) return null;
+  const [head, tail] = parts;
+  if (runTestsPhrase.test(head)) {
+    if (!readOutputTailMatches(tail, 'test')) return null;
+    return { kind: 'runTests', thenReadOutput: true };
+  }
+  const script = runPackageScriptRequest(head);
+  if (!script || !readOutputTailMatches(tail, script)) return null;
+  return { kind: 'runPackageScript', script, thenReadOutput: true };
+}
+
 export function testOutputRequest(raw) {
   if (typeof raw !== 'string') return false;
   const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();

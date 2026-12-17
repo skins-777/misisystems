@@ -1,5 +1,6 @@
 import {
-  runTestsRequest, runPackageScriptRequest, commandOutputTarget, commandOutputMoreTarget,
+  runTestsRequest, runPackageScriptRequest, runThenReadOutputRequest,
+  commandOutputTarget, commandOutputMoreTarget,
   commandOutputRunPrompt, speakTestOutputPage,
 } from './repo-tasks.mjs';
 
@@ -37,16 +38,16 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
   }
 
   function wanted(text) {
-    return runTestsRequest(text) || !!runPackageScriptRequest(text);
+    return runTestsRequest(text) || !!runPackageScriptRequest(text) || !!runThenReadOutputRequest(text);
   }
 
-  function offerRun(kind, script, intro = '') {
+  function offerRun(kind, script, intro = '', thenReadOutput = false) {
     const name = repoName();
     if (!name) {
       say('Choose a trusted Git repository first.');
       return false;
     }
-    pending = { kind, script };
+    pending = { kind, script, thenReadOutput: !!thenReadOutput };
     const label = kind === 'runTests' ? 'tests' : script;
     const lead = intro ? `${intro.trim()} ` : '';
     say(`${lead}Run ${label} in ${name}? Say yes or no.`);
@@ -76,6 +77,15 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
       say('Cancelled');
       return true;
     }
+    const chain = runThenReadOutputRequest(text);
+    if (chain) {
+      pending = null;
+      if (chain.kind === 'runTests') return offerRun('runTests', undefined, '', true);
+      if (chain.kind === 'runPackageScript' && runPackageScript) {
+        return offerRun('runPackageScript', chain.script, '', true);
+      }
+      return false;
+    }
     const script = runPackageScriptRequest(text);
     if (script && runPackageScript) {
       pending = null;
@@ -93,19 +103,19 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
       if (job.kind === 'runTests') {
         say('Running tests…');
         const result = await runTests();
-        finishRun(result, 'test');
+        finishRun(result, 'test', job.thenReadOutput);
         return;
       }
       if (job.kind === 'runPackageScript' && runPackageScript) {
         say(`Running ${job.script}…`);
         const result = await runPackageScript(job.script);
-        finishRun(result, job.script);
+        finishRun(result, job.script, job.thenReadOutput);
       }
     })();
     return true;
   }
 
-  function finishRun(result, kind) {
+  function finishRun(result, kind, thenReadOutput = false) {
     if (typeof result === 'string') {
       lastRun = null;
       lastRunKind = null;
@@ -116,6 +126,7 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     lastRunKind = kind;
     testReadOffset = 0;
     say(result.summary);
+    if (thenReadOutput) speakStoredOutput(kind === 'test' ? 'test' : kind, 0);
   }
 
   return { wanted, offerRunTests, queueRunTests, respond, reset };
