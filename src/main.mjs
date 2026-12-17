@@ -246,7 +246,8 @@ async function start() {
     const test=checkAsk ? (await import('../test/ask-smoke.mjs')).fixture() : undefined;
     ask=await setupAsk({dock,createWindow,pointAt,hide,test,
       blocked:()=>!!armed || viewer.isVisible() || desktop.busy(),
-      explainChange:()=>desktop.explainChange()});
+      explainChange:mode=>desktop.explainChange(mode),
+      summarizeChanges:()=>desktop.summarizeChanges()});
     recall=()=>{
       if(quitting || dock.isDestroyed()) return;
       ask.recall();

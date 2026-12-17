@@ -18,11 +18,15 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 1. ~~**Revert PR #34 (restore Mochi name).**~~ Merge `aabb4ccf` renamed the voice assistant to Miso; `git revert -m 1` on that merge restores **Mochi** wake word, dock/settings/viewer copy, and tests (`test/navigation.test.mjs`, `test/intent.test.mjs`). Product name **Miso Systems** and `MisoVoice.exe` are unchanged.
 
-2. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
+2. ~~**Voice summary of changed files.**~~ “What files changed?”, “how many changes are there?”, and similar inventory phrases read the current Git diff locally and speak each filename with its stop count (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`). Does not switch files or repeat the last explanation.
 
-3. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
+3. **Repeat last diff explanation on “say that again”.** `repeatRequest` still replays desktop actions, not the last spoken walkthrough step; keep the last explanation in voice context for code questions.
 
-4. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+4. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
+
+5. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
+
+6. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
 
 ## Next
 

@@ -2,7 +2,7 @@ import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'elect
 import { join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
-import { nextDiffStep, prevDiffStep, repeatDiffStep } from './code-question.mjs';
+import { formatChangeSummary, nextDiffStep, prevDiffStep, repeatDiffStep } from './code-question.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -10,6 +10,19 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     if (process.argv.includes('--check-dock')) throw new Error(detail);
     return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
   };
+
+  async function summarizeChanges() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const data = folder ? await readRepository(folder) : await readSample();
+      return formatChangeSummary(data.files, data.steps);
+    } catch {
+      return 'Unable to read the change. Check Git, your repository and Windows OCR.';
+    } finally {
+      busy = false;
+    }
+  }
 
   async function explainChange(mode = 'next') {
     if (busy || viewer.isVisible() || asking()) return null;
@@ -138,5 +151,5 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   },32);
   dock.once('closed',()=>clearInterval(timer));
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
-  return { show, invoke, openViewer, explainChange, busy:()=>busy };
+  return { show, invoke, openViewer, explainChange, summarizeChanges, busy:()=>busy };
 }
