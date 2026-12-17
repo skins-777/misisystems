@@ -24,7 +24,8 @@ import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
   namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, openFirstChangedFileRequest,
-  chooseGitRepositoryRequest, firstChangedFile, beginChangesWalkthroughRequest,
+  chooseGitRepositoryRequest, chooseGitRepositoryAndBeginWalkthroughRequest, firstChangedFile,
+  beginChangesWalkthroughRequest,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -34,7 +35,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepositoryAndBeginWalkthrough,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -253,6 +254,16 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
           return send('feedback','Opening diff viewer.');
         }
         return send('feedback','Diff viewer is not available here.');
+      }
+      if(chooseGitRepositoryAndBeginWalkthroughRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=chooseGitRepositoryAndBeginWalkthrough
+          ? await chooseGitRepositoryAndBeginWalkthrough()
+          : null;
+        return send('feedback',reply || 'I can’t pick a repository and explain changes here.');
       }
       if(chooseGitRepositoryRequest(text)){
         pointer.reset();

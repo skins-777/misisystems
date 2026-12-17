@@ -8,6 +8,7 @@ import {
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
   nextDiffStep, openChangedFileHint, openFirstChangedFileRequest, prevDiffStep, repeatDiffStep,
   activeChangedFile, firstChangedPath, beginChangesWalkthroughRequest, beginWalkthroughSpeech,
+  chooseGitRepositoryAndBeginWalkthroughRequest, chooseRepoBeginWalkthroughSpeech,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -65,6 +66,42 @@ test('spoken file hints resolve against the current diff file list', () => {
   assert.equal(matchChangedFile('lib/helpers.mjs', files), 'lib/helpers.mjs');
   assert.equal(matchChangedFile('missing.ts', files), null);
   assert.equal(matchChangedFile('helpers', [{ path: 'a/helpers.ts' }, { path: 'b/helpers.ts' }]), null);
+});
+
+test('pick-repo-then-explain phrases are recognized without matching choose-repo or begin-walkthrough alone', () => {
+  for (const phrase of [
+    'pick a git repo and explain my changes',
+    'choose git repository and walk me through my changes',
+    'select a repo and start explaining my changes',
+    'pick git repo and begin my code walkthrough',
+    'choose a git repository and then explain my changes',
+    'Mochi pick a git repo and explain my changes',
+  ]) {
+    assert.equal(chooseGitRepositoryAndBeginWalkthroughRequest(phrase), true, phrase);
+    assert.equal(chooseGitRepositoryRequest(phrase), false, `choose:${phrase}`);
+    assert.equal(beginChangesWalkthroughRequest(phrase), false, `begin:${phrase}`);
+  }
+  for (const phrase of [
+    'pick a git repo',
+    'explain my changes',
+    'start explaining my changes',
+    'pick a git repo and run the tests',
+    'choose git repository and open first changed file',
+  ]) {
+    assert.equal(chooseGitRepositoryAndBeginWalkthroughRequest(phrase), false, phrase);
+  }
+});
+
+test('choose-repo begin walkthrough speech names the repo and optional opened file', () => {
+  assert.equal(
+    chooseRepoBeginWalkthroughSpeech('misisystems', 'checkout.ts', 'Added a guard.'),
+    'Watching misisystems. Opening checkout.ts. Added a guard.',
+  );
+  assert.equal(
+    chooseRepoBeginWalkthroughSpeech('misisystems', null, 'Added a guard.'),
+    'Watching misisystems. Added a guard.',
+  );
+  assert.equal(chooseRepoBeginWalkthroughSpeech('', 'checkout.ts', 'Added a guard.'), 'Opening checkout.ts. Added a guard.');
 });
 
 test('spoken choose-repo phrases are recognized without matching open-file hints', () => {
