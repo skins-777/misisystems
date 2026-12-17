@@ -115,7 +115,9 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     lastRun = result;
     lastRunKind = kind;
     testReadOffset = 0;
-    say(result.summary);
+    const page = speakTestOutputPage(result, 0, kind);
+    testReadOffset = page.nextOffset;
+    say(page.speech);
   }
 
   return { wanted, offerRunTests, queueRunTests, respond, reset };
