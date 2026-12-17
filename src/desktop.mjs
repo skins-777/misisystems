@@ -3,7 +3,8 @@ import { basename, join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
 import {
-  activeChangedFile, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
+  activeChangedFile, firstChangedFile, firstChangedPath, formatChangeSummary, matchChangedFile, nextDiffStep,
+  prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
 import { repoDisplayName, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
@@ -42,16 +43,20 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
 
   async function resolveChangedFile(data, hint) {
     if (hint != null) {
-      const path = hint === activeChangedFile
-        ? (await activeFile(data.files))?.path
-        : matchChangedFile(hint, data.files);
+      const path = hint === firstChangedFile
+        ? firstChangedPath(data.files)
+        : hint === activeChangedFile
+          ? (await activeFile(data.files))?.path
+          : matchChangedFile(hint, data.files);
       if (!path) {
         return {
-          error: hint === activeChangedFile
-            ? (folder
-              ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
-              : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.')
-            : 'I could not match that name to a changed file.',
+          error: hint === firstChangedFile
+            ? 'No changed files yet.'
+            : hint === activeChangedFile
+              ? (folder
+                ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
+                : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.')
+              : 'I could not match that name to a changed file.',
         };
       }
       const file = data.files.find(f => f.path === path);
