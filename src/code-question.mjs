@@ -16,6 +16,9 @@ const codeExplainPrevious =
 const codeExplainRestart =
   /^(?:restart (?:the )?walkthrough|restart explaining|start over|from the beginning|begin again)$/;
 
+const codeChangedFiles =
+  /^(?:(?:what|which) files (?:have )?changed|(?:what|which) files did i change|summarize (?:my |the )?changes|list (?:the )?changed files)$/;
+
 const declined =
   /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file|the page is spinning|the window moved|the cursor is jumping|i(?:'?m| am) working on a project|i need to get some sleep|i(?:'?m| am) going to bed|i like dancing|i love to dance)$/;
 
@@ -44,6 +47,27 @@ export function codeExplainPreviousRequest(raw) {
 export function codeExplainRestartRequest(raw) {
   if (typeof raw !== 'string') return false;
   return codeExplainRestart.test(normalize(raw));
+}
+
+export function codeChangedFilesRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return codeChangedFiles.test(normalize(raw));
+}
+
+const spokenCount = n => (['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n));
+
+export function summarizeChangedFiles(data) {
+  if (!data?.files?.length) {
+    return 'No changed lines yet. Save a tracked file or stage a new one.';
+  }
+  const parts = data.files.map(file => {
+    const stops = data.steps.filter(step => step.file === file.path).length;
+    const noun = stops === 1 ? 'change' : 'changes';
+    return `${file.path} with ${spokenCount(stops)} ${noun}`;
+  });
+  const repo = data.name;
+  if (parts.length === 1) return `In ${repo}, one file changed: ${parts[0]}.`;
+  return `In ${repo}, ${parts.length} files changed: ${parts.join('; ')}.`;
 }
 
 export function declinedOpenQuestion(raw) {

@@ -21,6 +21,7 @@ import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
+  codeChangedFilesRequest,
   declinedOpenQuestion, idleDismissReply,
 } from './code-question.mjs';
 
@@ -217,6 +218,13 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         if(lastAction && hwnd && hwnd!=='0' && hwnd!==lastAction.hwnd) return send('feedback','Window changed');
         if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
         return send('feedback','Nothing to repeat yet');
+      }
+      if(codeChangedFilesRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        const reply=explainChange ? await explainChange('summary') : null;
+        return send('feedback',reply || 'I can’t list code changes here.');
       }
       if(codeExplainRequest(text) || codeExplainContinueRequest(text) || codeExplainPreviousRequest(text) ||
         codeExplainRestartRequest(text)){

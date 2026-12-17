@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
+  codeChangedFilesRequest, summarizeChangedFiles,
   declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep,
 } from '../src/code-question.mjs';
 
@@ -163,4 +164,47 @@ test('diff voice answers cycle through the current file’s stops', async () => 
     progress = step;
   }
   assert.deepEqual(spoken, [5, 9, 11, 5]);
+});
+
+test('spoken requests for a changed-file overview are recognized locally', () => {
+  for (const phrase of [
+    'what files changed',
+    'which files changed',
+    'what files have changed',
+    'summarize my changes',
+    'summarize the changes',
+    'list changed files',
+    'Mochi which files did I change',
+  ]) {
+    assert.equal(codeChangedFilesRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'explain this code',
+    'next change',
+    'what changed on line five',
+    'open youtube',
+    'what does this button do',
+  ]) {
+    assert.equal(codeChangedFilesRequest(phrase), false, phrase);
+  }
+});
+
+test('changed files are summarized for voice without walking line by line', async () => {
+  const data = await readSample();
+  assert.match(summarizeChangedFiles(data), /Sample diff/);
+  assert.match(summarizeChangedFiles(data), /src\/checkout\.ts/);
+  assert.match(summarizeChangedFiles(data), /three change/);
+  assert.match(
+    summarizeChangedFiles({ name: 'demo', files: [], steps: [] }),
+  /^No changed lines yet/);
+  assert.match(
+    summarizeChangedFiles({
+      name: 'demo',
+      files: [{ path: 'a.ts', rows: [], start: 0, additions: 1, deletions: 0 },
+              { path: 'b.ts', rows: [], start: 1, additions: 2, deletions: 1 }],
+      steps: [{ file: 'a.ts', line: 1, explanation: 'x', confidence: 1 },
+              { file: 'b.ts', line: 3, explanation: 'y', confidence: 1 },
+              { file: 'b.ts', line: 9, explanation: 'z', confidence: 1 }],
+    }),
+    /^In demo, 2 files changed: a\.ts with one change; b\.ts with two changes\.$/);
 });

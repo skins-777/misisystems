@@ -2,7 +2,7 @@ import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'elect
 import { join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
-import { nextDiffStep, prevDiffStep } from './code-question.mjs';
+import { nextDiffStep, prevDiffStep, summarizeChangedFiles } from './code-question.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -16,6 +16,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     busy = true;
     try {
       const data = folder ? await readRepository(folder) : await readSample();
+      if (mode === 'summary') return summarizeChangedFiles(data);
       if (!data.files.length) return 'No changed lines yet. Save a tracked file or stage a new one.';
       const file = await activeFile(data.files);
       if (!file) return folder
