@@ -1,9 +1,11 @@
-import { runTestsRequest, testOutputRequest, testOutputMoreRequest, speakTestOutputPage } from './repo-tasks.mjs';
+import {
+  runTestsRequest, runPackageScriptRequest, testOutputRequest, testOutputMoreRequest, speakTestOutputPage,
+} from './repo-tasks.mjs';
 
 const confirmYes = /^(?:yes|yeah|yep|yes please|go ahead|confirm)$/;
 const confirmNo = /^(?:no|cancel|stop|forget it|never mind|nevermind)$/;
 
-export function repoTaskDialogue({ say, runTests, repoName }) {
+export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) {
   let pending;
   let lastRun = null;
   let testReadOffset = 0;
@@ -26,18 +28,23 @@ export function repoTaskDialogue({ say, runTests, repoName }) {
   }
 
   function wanted(text) {
-    return runTestsRequest(text);
+    return runTestsRequest(text) || !!runPackageScriptRequest(text);
   }
 
-  function offerRunTests() {
+  function offerRun(kind, script) {
     const name = repoName();
     if (!name) {
       say('Choose a trusted Git repository first.');
       return false;
     }
-    pending = { kind: 'runTests' };
-    say(`Run tests in ${name}? Say yes or no.`);
+    pending = { kind, script };
+    const label = kind === 'runTests' ? 'tests' : script;
+    say(`Run ${label} in ${name}? Say yes or no.`);
     return true;
+  }
+
+  function offerRunTests() {
+    return offerRun('runTests');
   }
 
   function respond(text) {
@@ -57,26 +64,44 @@ export function repoTaskDialogue({ say, runTests, repoName }) {
       say('Cancelled');
       return true;
     }
-    if (wanted(text)) {
+    const script = runPackageScriptRequest(text);
+    if (script && runPackageScript) {
+      pending = null;
+      return offerRun('runPackageScript', script);
+    }
+    if (runTestsRequest(text)) {
       pending = null;
       return offerRunTests();
     }
     if (!pending) return false;
     if (!confirmYes.test(text)) return false;
+    const job = pending;
     pending = null;
     void (async () => {
-      say('Running tests…');
-      const result = await runTests();
-      if (typeof result === 'string') {
-        lastRun = null;
-        say(result);
+      if (job.kind === 'runTests') {
+        say('Running tests…');
+        const result = await runTests();
+        finishRun(result);
         return;
       }
-      lastRun = result;
-      testReadOffset = 0;
-      say(result.summary);
+      if (job.kind === 'runPackageScript' && runPackageScript) {
+        say(`Running ${job.script}…`);
+        const result = await runPackageScript(job.script);
+        finishRun(result);
+      }
     })();
     return true;
+  }
+
+  function finishRun(result) {
+    if (typeof result === 'string') {
+      lastRun = null;
+      say(result);
+      return;
+    }
+    lastRun = result;
+    testReadOffset = 0;
+    say(result.summary);
   }
 
   return { wanted, offerRunTests, respond, reset };

@@ -250,6 +250,7 @@ async function start() {
       summarizeChanges:hint=>desktop.summarizeChanges(hint),
       openDiffViewer:()=>desktop.openViewer(),
       runRepoTests:()=>desktop.runTests(),
+      runRepoPackageScript:script=>desktop.runPackageScript(script),
       repoName:()=>desktop.repoName()});
     recall=()=>{
       if(quitting || dock.isDestroyed()) return;

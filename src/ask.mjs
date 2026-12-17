@@ -33,7 +33,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,runRepoTests,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -50,6 +50,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   const repoTasks=repoTaskDialogue({
     say: text => send('feedback', text),
     runTests: runRepoTests ?? (async () => 'Tests are not available here.'),
+    runPackageScript: runRepoPackageScript ?? undefined,
     repoName: repoName ?? (() => ''),
   });
   const pointer=pointControl({dock,screen,send,call:test?.locate,reduced:()=>nativeTheme.shouldUseReducedMotion,
