@@ -12,6 +12,19 @@ const maxOutputChars = 120_000;
 const runTestsPhrase =
   /^(?:run (?:the )?tests|run unit tests|run the test suite|run pnpm test|run npm test)$/;
 
+/** npm scripts Mochi may run after voice confirmation (not install, start, deploy, or arbitrary names). */
+export const confirmablePackageScripts = new Set(['build', 'lint', 'check', 'typecheck']);
+
+const runPackageScriptLabels = {
+  build: 'build',
+  lint: 'lint',
+  linter: 'lint',
+  check: 'check',
+  typecheck: 'typecheck',
+  'type-check': 'typecheck',
+  'type check': 'typecheck',
+};
+
 const testOutputPhrase =
   /^(?:read(?: the)? test output|what did the tests say|what were the test results|summarize(?: the)? test results?)$/;
 
@@ -24,6 +37,17 @@ export function runTestsRequest(raw) {
   if (typeof raw !== 'string') return false;
   const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
   return runTestsPhrase.test(text);
+}
+
+export function runPackageScriptRequest(raw) {
+  if (typeof raw !== 'string') return null;
+  if (runTestsPhrase.test(requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim())) return null;
+  const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+  const match = text.match(/^run (?:the )?(.+)$/);
+  if (!match) return null;
+  const script = runPackageScriptLabels[match[1].trim()];
+  if (!script || !confirmablePackageScripts.has(script)) return null;
+  return script;
 }
 
 export function testOutputRequest(raw) {
@@ -78,17 +102,30 @@ export function repoDisplayName(folder) {
   return win32.basename(trimmed) || basename(trimmed);
 }
 
-export async function resolveTestCommand(cwd) {
+async function readPackageScripts(cwd) {
   if (!cwd || !existsSync(cwd)) return null;
   const pkgPath = join(cwd, 'package.json');
   if (!existsSync(pkgPath)) return null;
-  let scripts;
   try {
     const pkg = JSON.parse(await readFile(pkgPath, 'utf8'));
-    scripts = pkg?.scripts;
+    return pkg?.scripts ?? null;
   } catch {
     return null;
   }
+}
+
+export async function resolvePackageScript(cwd, script) {
+  const scripts = await readPackageScripts(cwd);
+  if (!scripts?.[script]) return null;
+  const args = ['run', script];
+  if (existsSync(join(cwd, 'pnpm-lock.yaml'))) {
+    return { command: 'pnpm', args, cwd };
+  }
+  return { command: 'npm', args, cwd };
+}
+
+export async function resolveTestCommand(cwd) {
+  const scripts = await readPackageScripts(cwd);
   if (!scripts?.test) return null;
   if (existsSync(join(cwd, 'pnpm-lock.yaml'))) {
     return { command: 'pnpm', args: ['test'], cwd };
@@ -96,20 +133,30 @@ export async function resolveTestCommand(cwd) {
   return { command: 'npm', args: ['test'], cwd };
 }
 
-export function summarizeTestOutput(stdout, stderr, code) {
+function commandOutcomeLabel(spec) {
+  if (spec.args[0] === 'test') return 'Tests';
+  if (spec.args[0] === 'run' && spec.args[1]) {
+    const name = spec.args[1];
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  return 'Command';
+}
+
+export function summarizeTestOutput(stdout, stderr, code, label = 'Tests') {
   const out = `${stdout || ''}\n${stderr || ''}`.trim();
   if (code === 0) {
     const pass = out.match(/#\s*pass\s+(\d+)/i) || out.match(/(\d+)\s+passing/i);
-    return pass ? `Tests passed. ${pass[0].replace(/\s+/g, ' ')}.` : 'Tests passed.';
+    if (pass) return `${label} passed. ${pass[0].replace(/\s+/g, ' ')}.`;
+    return label === 'Tests' ? 'Tests passed.' : `${label} finished.`;
   }
   const lines = out.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const fail = lines.find(l => /fail|error|assert|✖|✗/i.test(l)) || lines.at(-1);
-  const detail = fail ? fail.slice(0, 140) : 'Check the test output.';
-  return `Tests failed. ${detail}`;
+  const detail = fail ? fail.slice(0, 140) : 'Check the output.';
+  return `${label} failed. ${detail}`;
 }
 
-export function spokenTestDetail({ stdout = '', stderr = '', code }) {
-  const summary = summarizeTestOutput(stdout, stderr, code);
+export function spokenTestDetail({ stdout = '', stderr = '', code }, label = 'Tests') {
+  const summary = summarizeTestOutput(stdout, stderr, code, label);
   if (code === 0 && !/\bfail\b|not ok\b/i.test(`${stdout}\n${stderr}`)) return summary;
   const lines = `${stdout}\n${stderr}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const hits = lines.filter(l => /fail|not ok|assert|✖|✗|error/i.test(l));
@@ -121,6 +168,7 @@ export function spokenTestDetail({ stdout = '', stderr = '', code }) {
 
 export async function runTestCommand(spec, run = exec) {
   const { command, args, cwd } = spec;
+  const label = commandOutcomeLabel(spec);
   try {
     const { stdout, stderr } = await run(command, args, {
       cwd,
@@ -130,20 +178,26 @@ export async function runTestCommand(spec, run = exec) {
     });
     const out = stdout?.toString?.() ?? '';
     const err = stderr?.toString?.() ?? '';
-    return { summary: summarizeTestOutput(out, err, 0), stdout: out, stderr: err, code: 0 };
+    return { summary: summarizeTestOutput(out, err, 0, label), stdout: out, stderr: err, code: 0 };
   } catch (error) {
     const stdout = error.stdout?.toString?.() ?? '';
     const stderr = error.stderr?.toString?.() ?? '';
     const code = typeof error.code === 'number' ? error.code : 1;
     if (/ENOENT/.test(String(error))) {
-      return `Could not run ${command}. Install it or run tests from a terminal.`;
+      return `Could not run ${command}. Install it or run the script from a terminal.`;
     }
-    return { summary: summarizeTestOutput(stdout, stderr, code), stdout, stderr, code };
+    return { summary: summarizeTestOutput(stdout, stderr, code, label), stdout, stderr, code };
   }
 }
 
 export async function runRepoTests(folder, run = exec) {
   const spec = await resolveTestCommand(folder);
   if (!spec) return 'No test script found in package.json.';
+  return runTestCommand(spec, run);
+}
+
+export async function runRepoPackageScript(folder, script, run = exec) {
+  const spec = await resolvePackageScript(folder, script);
+  if (!spec) return `No ${script} script found in package.json.`;
   return runTestCommand(spec, run);
 }

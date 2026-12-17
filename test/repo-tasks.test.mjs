@@ -4,11 +4,49 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  runTestsRequest, testOutputRequest, testOutputMoreRequest, resolveTestCommand, summarizeTestOutput,
+  runTestsRequest, runPackageScriptRequest, testOutputRequest, testOutputMoreRequest,
+  resolveTestCommand, resolvePackageScript, summarizeTestOutput,
   spokenTestDetail, speakTestOutputPage, testLogPlain,
   repoDisplayName,
 } from '../src/repo-tasks.mjs';
 import { repoTaskDialogue } from '../src/repo-task-dialogue.mjs';
+
+test('run-build and lint phrasing is recognized without matching install or custom scripts', () => {
+  for (const [phrase, script] of [
+    ['run build', 'build'],
+    ['run the build', 'build'],
+    ['run lint', 'lint'],
+    ['run the linter', 'lint'],
+    ['run typecheck', 'typecheck'],
+    ['run type check', 'typecheck'],
+    ['run check', 'check'],
+    ['Mochi please run build', 'build'],
+  ]) {
+    assert.equal(runPackageScriptRequest(phrase), script, phrase);
+  }
+  for (const phrase of [
+    'run install',
+    'run deploy',
+    'run start',
+    'run a script',
+    'run build and test',
+    'run tests',
+    'run powershell',
+  ]) {
+    assert.equal(runPackageScriptRequest(phrase), null, phrase);
+  }
+});
+
+test('resolvePackageScript reads whitelisted scripts from package.json', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-repo-'));
+  await writeFile(join(dir, 'package.json'), JSON.stringify({
+    scripts: { test: 'node --test', build: 'node build.mjs', lint: 'eslint .' },
+  }));
+  assert.deepEqual(await resolvePackageScript(dir, 'build'), { command: 'npm', args: ['run', 'build'], cwd: dir });
+  assert.equal(await resolvePackageScript(dir, 'deploy'), null);
+  await writeFile(join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
+  assert.deepEqual(await resolvePackageScript(dir, 'lint'), { command: 'pnpm', args: ['run', 'lint'], cwd: dir });
+});
 
 test('run-tests phrasing is recognized after wake-word stripping', () => {
   for (const phrase of [
@@ -73,6 +111,29 @@ test('spokenTestDetail includes failure context after a failed run', () => {
   assert.match(line, /failed/i);
   assert.match(line, /broken case|AssertionError/);
   assert.ok(line.length <= 420);
+});
+
+test('repo task dialogue confirms before running build', async () => {
+  const spoken = [];
+  let spec = null;
+  const dialogue = repoTaskDialogue({
+    say: text => spoken.push(text),
+    runTests: async () => 'Tests passed.',
+    runPackageScript: async script => {
+      spec = script;
+      return 'Build finished.';
+    },
+    repoName: () => 'demo-repo',
+  });
+  assert.equal(dialogue.wanted('run build'), true);
+  assert.equal(dialogue.respond('run build'), true);
+  assert.match(spoken.at(-1), /build/i);
+  assert.match(spoken.at(-1), /demo-repo/i);
+  assert.equal(spec, null);
+  assert.equal(dialogue.respond('yes'), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(spec, 'build');
+  assert.equal(spoken.at(-1), 'Build finished.');
 });
 
 test('repo task dialogue confirms before running tests', async () => {
