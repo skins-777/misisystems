@@ -248,7 +248,9 @@ async function start() {
       blocked:()=>!!armed || viewer.isVisible() || desktop.busy(),
       explainChange:(mode,hint)=>desktop.explainChange(mode,hint),
       summarizeChanges:hint=>desktop.summarizeChanges(hint),
-      openDiffViewer:()=>desktop.openViewer()});
+      openDiffViewer:()=>desktop.openViewer(),
+      runRepoTests:()=>desktop.runTests(),
+      repoName:()=>desktop.repoName()});
     recall=()=>{
       if(quitting || dock.isDestroyed()) return;
       ask.recall();

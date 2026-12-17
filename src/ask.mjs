@@ -14,6 +14,7 @@ import {needsReview,reviewedCommand,transcribe} from './second-listen.mjs';
 import {requestBody,siteRequest,siteSuggestion} from './navigation.mjs';
 import { videoCandidate,videoTitleRequest } from './result-intent.mjs';
 import { desktopActions } from './desktop-actions.mjs';
+import { repoTaskDialogue } from './repo-task-dialogue.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -32,7 +33,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,runRepoTests,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -46,6 +47,11 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   const reader=pageReader(test?.locate??native);
   const browser=browserDialogue({controls,say:text=>send('feedback',text),execute,
     teach:(text,teach)=>worker?.postMessage({token,text,teach})});
+  const repoTasks=repoTaskDialogue({
+    say: text => send('feedback', text),
+    runTests: runRepoTests ?? (async () => 'Tests are not available here.'),
+    repoName: repoName ?? (() => ''),
+  });
   const pointer=pointControl({dock,screen,send,call:test?.locate,reduced:()=>nativeTheme.shouldUseReducedMotion,
     searchVideo:async(query,hwnd)=>{
       const turn=token;
@@ -143,6 +149,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       browser.reset();
       pointer.reset();
       dialogue.reset();
+      repoTasks.reset();
     }
     if(!awake) return;
     token++;
@@ -238,12 +245,19 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         pointer.reset();
         browser.reset();
         dialogue.reset();
+        repoTasks.reset();
         if(openDiffViewer){
           openDiffViewer();
           return send('feedback','Opening diff viewer.');
         }
         return send('feedback','Diff viewer is not available here.');
       }
+      if(repoTasks.wanted(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+      }
+      if(repoTasks.respond(text)) return;
       if(namedChangeHint && !namedChangeSummaryRequest(text)){
         pointer.reset();
         browser.reset();
