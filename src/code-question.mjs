@@ -24,7 +24,7 @@ const codeExplainRestart =
   /^(?:restart (?:the )?walkthrough|restart explaining|start over|from the beginning|begin again)$/;
 
 const codeChangeSummary =
-  /^(?:what files (?:changed|have changed|did i change)|which files (?:changed|did i change|have changed)|list (?:the )?changed files|how many (?:files )?(?:changed|have changed)|how many changes(?: are there| did i make)?)$/;
+  /^(?:what files (?:changed|have changed|did i change)|which files (?:changed|did i change|have changed)|list (?:the )?changed files|how many (?:files )?(?:changed|have changed)|how many changes(?: are there| did i make)?|summarize (?:my |the )?changes)$/;
 
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;

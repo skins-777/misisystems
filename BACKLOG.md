@@ -28,7 +28,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 6. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
 
-7. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+7. **Session memory across restarts.** Persist open confirmations and short conversational context in `userData` with explicit sleep/reset boundaries. ~~Trusted Git repo choice and diff walkthrough position survive app restarts (`src/desktop-session.mjs`, `src/desktop.mjs`, `test/desktop-session.test.mjs`).~~
 
 8. **Open diff viewer by voice.** Local phrase to launch the existing viewer window for visual diff navigation without the dock menu.
 

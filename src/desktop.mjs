@@ -5,9 +5,35 @@ import { activeFile } from './windows.mjs';
 import {
   activeChangedFile, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
+import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
+  const sessionPath = join(app.getPath('userData'), 'mochi-desktop.json');
+  const skipPersist = process.argv.includes('--check-dock');
+  async function persistSession() {
+    if (skipPersist) return;
+    await saveDesktopSession(sessionPath, { folder, progress });
+  }
+  async function restoreSession() {
+    const saved = await loadDesktopSession(sessionPath);
+    if (saved.folder) {
+      try {
+        await readRepository(saved.folder);
+        folder = saved.folder;
+      } catch {
+        folder = undefined;
+      }
+    }
+    if (saved.progress && folder) {
+      try {
+        const data = await readRepository(folder);
+        progress = pickRestoredProgress(data.steps, saved.progress);
+      } catch {
+        progress = null;
+      }
+    }
+  }
   const message = detail => {
     if (process.argv.includes('--check-dock')) throw new Error(detail);
     return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
@@ -73,7 +99,10 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       const resolved = await resolveChangedFile(data, fileHint);
       if (resolved.error) return resolved.error;
       const file = resolved.file;
-      if (mode === 'restart') progress = null;
+      if (mode === 'restart') {
+        progress = null;
+        await persistSession();
+      }
       let step;
       if (mode === 'repeat') {
         step = repeatDiffStep(data.steps, progress, file.path);
@@ -88,6 +117,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
         return mode === 'previous' ? 'Nothing earlier in this file yet.' : 'No additions in that file yet.';
       }
       progress = step;
+      await persistSession();
       return step.explanation;
     } catch {
       return 'Unable to read the change. Check Git, your repository and Windows OCR.';
@@ -112,7 +142,10 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       const last = steps.findIndex(s => s.file === progress?.file && s.line === progress.line &&
         s.explanation === progress.explanation);
       const step = steps[(last + 1) % steps.length];
-      if (await begin(step, cursor)) progress = step;
+      if (await begin(step, cursor)) {
+        progress = step;
+        await persistSession();
+      }
     } catch (error) {
       if (process.argv.includes('--check-dock')) throw error;
       await message('Unable to read the change. Check Git, your repository and Windows OCR.');
@@ -142,6 +175,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       const data = await readRepository(selected);
       folder = selected;
       progress = null;
+      await persistSession();
       await message(data.files.length
         ? 'Open a changed file in ' + data.name + '. Hover over the line numbers and press Ctrl + Alt + M. Windows reads a narrow strip locally each time. Press again to dismiss, then repeat for the next change.'
         : 'Watching ' + data.name + ' on demand. Save a tracked change, then press Ctrl + Alt + M over your editor’s line numbers.');
@@ -155,10 +189,11 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       { label: folder || 'Sample · checkout.ts', enabled:false },
       { label:'Choose Git repository…', click:choose },
       { label:'How to point in the editor', click:()=>message('Open a changed file with its line numbers visible. Hover over the numbers and press Ctrl + Alt + M to scan them locally. Press again to dismiss. Repeat for the next line.') },
-      { label:'Restart walkthrough', click:()=>{ progress=null; } },
+      { label:'Restart walkthrough', click:()=>{ progress=null; void persistSession(); } },
       { type:'separator' },
       { label:'Show sample file', click:()=>{
         folder=undefined; progress=null;
+        void persistSession();
         shell.showItemInFolder(join(sampleDir,'src','checkout.ts'));
       }},
       { label:'Open diff viewer', click:openViewer },
@@ -190,6 +225,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     dock.webContents.send('look',{x:x/d,y:y/d});
   },32);
   dock.once('closed',()=>clearInterval(timer));
+  await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return { show, invoke, openViewer, explainChange, summarizeChanges, busy:()=>busy };
 }
