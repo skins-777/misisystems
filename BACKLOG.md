@@ -49,7 +49,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 ## Next
 
-- **More chit-chat declines.** Variants such as “tell me about the weather” and “what is two plus two” still reach MiniLM unknown; extend the same local decline pattern when they should not open a screen-intent guess.
+- ~~**More chit-chat declines.**~~ Weather phrasing (“tell me about the weather”, “how’s the weather”, “what is the weather like”) and simple arithmetic questions (“what is two plus two”) now get the same spoken decline before MiniLM (`src/code-question.mjs`, `test/code-question.test.mjs`). Code explain, page reader, and gesture commands are unchanged.
 - **Conversational filler declines.** MiniLM still absorbs phrases like “never mind”, “the page is spinning”, and “I am working on a project” as unknown; decide which deserve a spoken decline versus a future cancel or empathy gesture.
 
 ## Checked, 2026-12-16

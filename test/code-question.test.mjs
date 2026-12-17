@@ -43,6 +43,12 @@ test('unsupported open questions get a clear decline instead of a gesture shrug'
     'lower the volume',
     'raise the volume a little',
     'move this file',
+    'tell me about the weather',
+    "how's the weather",
+    'how is the weather',
+    'what is the weather like',
+    'what is two plus two',
+    'what is 10 minus 3',
   ]) {
     assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
   }
