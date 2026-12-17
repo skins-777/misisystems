@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
-  declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep,
+  codeChangeSummaryRequest, formatChangeSummary, declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -26,6 +26,43 @@ test('spoken code questions are recognized after wake-word and politeness stripp
   ]) {
     assert.equal(codeExplainRequest(phrase), false, phrase);
   }
+});
+
+test('spoken change inventory questions are recognized locally', () => {
+  for (const phrase of [
+    'what files changed',
+    'which files did I change',
+    'list changed files',
+    'how many files changed',
+    'how many changes are there',
+    'Mochi how many changes did I make',
+  ]) {
+    assert.equal(codeChangeSummaryRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'explain this code',
+    'what changed in this file',
+    'next change',
+    'what files are in this repo',
+  ]) {
+    assert.equal(codeChangeSummaryRequest(phrase), false, phrase);
+  }
+});
+
+test('change summaries name each file and count its stops', async () => {
+  const { steps, files } = await readSample();
+  assert.match(formatChangeSummary(files, steps), /3 changes in src\/checkout\.ts/i);
+  const multi = [
+    { path: 'src/a.ts', start: 0, additions: 1, deletions: 0 },
+    { path: 'lib/b.ts', start: 1, additions: 2, deletions: 0 },
+  ];
+  const moreSteps = [
+    { file: 'src/a.ts', line: 1, explanation: 'a', confidence: 1 },
+    { file: 'lib/b.ts', line: 4, explanation: 'b', confidence: 1 },
+    { file: 'lib/b.ts', line: 9, explanation: 'c', confidence: 1 },
+  ];
+  assert.match(formatChangeSummary(multi, moreSteps), /2 changed files/i);
+  assert.match(formatChangeSummary(multi, moreSteps), /b\.ts.*2 changes/i);
 });
 
 test('spoken diff walkthrough continues after the first explanation', () => {

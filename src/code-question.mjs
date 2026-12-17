@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { requestBody } from './navigation.mjs';
 
 function normalize(raw) {
@@ -15,6 +16,9 @@ const codeExplainPrevious =
 
 const codeExplainRestart =
   /^(?:restart (?:the )?walkthrough|restart explaining|start over|from the beginning|begin again)$/;
+
+const codeChangeSummary =
+  /^(?:what files (?:changed|have changed|did i change)|which files (?:changed|did i change|have changed)|list (?:the )?changed files|how many (?:files )?(?:changed|have changed)|how many changes(?: are there| did i make)?)$/;
 
 const declined =
   /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file|the page is spinning|the window moved|the cursor is jumping|i(?:'?m| am) working on a project|i need to get some sleep|i(?:'?m| am) going to bed|i like dancing|i love to dance)$/;
@@ -44,6 +48,28 @@ export function codeExplainPreviousRequest(raw) {
 export function codeExplainRestartRequest(raw) {
   if (typeof raw !== 'string') return false;
   return codeExplainRestart.test(normalize(raw));
+}
+
+export function codeChangeSummaryRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return codeChangeSummary.test(normalize(raw));
+}
+
+export function formatChangeSummary(files, steps) {
+  if (!files?.length) return 'No changed lines yet.';
+  const parts = files.map(file => {
+    const count = steps.filter(s => s.file === file.path).length;
+    const name = basename(file.path);
+    return count === 1 ? `${name} with 1 change` : `${name} with ${count} changes`;
+  });
+  const total = steps.length;
+  if (files.length === 1) {
+    const count = steps.filter(s => s.file === files[0].path).length;
+    return count === 1
+      ? `1 change in ${files[0].path}.`
+      : `${count} changes in ${files[0].path}.`;
+  }
+  return `${files.length} changed files, ${total} changes: ${parts.join(', ')}.`;
 }
 
 export function declinedOpenQuestion(raw) {
