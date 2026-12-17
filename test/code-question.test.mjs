@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
-import { codeExplainRequest, codeExplainContinueRequest, declinedOpenQuestion, idleDismissReply, nextDiffStep } from '../src/code-question.mjs';
+import {
+  codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
+  declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep,
+} from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
   for (const phrase of [
@@ -110,6 +113,42 @@ test('unsupported open questions get a clear decline instead of a gesture shrug'
   ]) {
     assert.equal(declinedOpenQuestion(phrase), null, phrase);
   }
+});
+
+test('spoken diff walkthrough can go back or restart', () => {
+  for (const phrase of [
+    'previous change',
+    'go to the previous change',
+    'last change',
+    'go back a change',
+    'Mochi what was the last change',
+  ]) {
+    assert.equal(codeExplainPreviousRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'restart walkthrough',
+    'start over',
+    'from the beginning',
+    'restart explaining',
+    'begin again',
+  ]) {
+    assert.equal(codeExplainRestartRequest(phrase), true, phrase);
+  }
+  for (const phrase of ['next change', 'explain this code', 'go back', 'read more']) {
+    assert.equal(codeExplainPreviousRequest(phrase), false, `prev:${phrase}`);
+    assert.equal(codeExplainRestartRequest(phrase), false, `restart:${phrase}`);
+  }
+});
+
+test('diff voice answers cycle backward through the current file’s stops', async () => {
+  const { steps } = await readSample();
+  const file = 'src/checkout.ts';
+  let progress = nextDiffStep(steps, null, file);
+  progress = nextDiffStep(steps, progress, file);
+  const third = nextDiffStep(steps, progress, file);
+  assert.equal(third?.line, 11);
+  assert.equal(prevDiffStep(steps, third, file)?.line, 9);
+  assert.equal(prevDiffStep(steps, null, file), null);
 });
 
 test('diff voice answers cycle through the current file’s stops', async () => {

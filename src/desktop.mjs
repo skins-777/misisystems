@@ -2,7 +2,7 @@ import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'elect
 import { join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
-import { nextDiffStep } from './code-question.mjs';
+import { nextDiffStep, prevDiffStep } from './code-question.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -11,7 +11,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
   };
 
-  async function explainChange() {
+  async function explainChange(mode = 'next') {
     if (busy || viewer.isVisible() || asking()) return null;
     busy = true;
     try {
@@ -21,8 +21,13 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       if (!file) return folder
         ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
         : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.';
-      const step = nextDiffStep(data.steps, progress, file.path);
-      if (!step) return 'No additions in that file yet.';
+      if (mode === 'restart') progress = null;
+      const step = mode === 'previous'
+        ? prevDiffStep(data.steps, progress, file.path)
+        : nextDiffStep(data.steps, progress, file.path);
+      if (!step) {
+        return mode === 'previous' ? 'Nothing earlier in this file yet.' : 'No additions in that file yet.';
+      }
       progress = step;
       return step.explanation;
     } catch {

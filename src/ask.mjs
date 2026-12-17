@@ -19,7 +19,10 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
-import { codeExplainRequest, codeExplainContinueRequest, declinedOpenQuestion, idleDismissReply } from './code-question.mjs';
+import {
+  codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
+  declinedOpenQuestion, idleDismissReply,
+} from './code-question.mjs';
 
 function wakeMode(value,configured) {
   if(value==='natural'||value==='youtube') return 'natural';
@@ -215,11 +218,15 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
         return send('feedback','Nothing to repeat yet');
       }
-      if(codeExplainRequest(text) || codeExplainContinueRequest(text)){
+      if(codeExplainRequest(text) || codeExplainContinueRequest(text) || codeExplainPreviousRequest(text) ||
+        codeExplainRestartRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
-        const reply=explainChange ? await explainChange() : null;
+        let mode='next';
+        if(codeExplainRestartRequest(text)) mode='restart';
+        else if(codeExplainPreviousRequest(text)) mode='previous';
+        const reply=explainChange ? await explainChange(mode) : null;
         return send('feedback',reply || 'I can’t explain code changes here.');
       }
       const declined=declinedOpenQuestion(text);
