@@ -22,6 +22,7 @@ import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
+  namedChangeFileHint, namedChangeSummaryRequest,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -218,12 +219,27 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
         return send('feedback','Nothing to repeat yet');
       }
+      const namedChangeHint=namedChangeFileHint(text);
+      if(namedChangeHint && namedChangeSummaryRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        const reply=summarizeChanges ? await summarizeChanges(namedChangeHint) : null;
+        return send('feedback',reply || 'I can’t read your Git changes here.');
+      }
       if(codeChangeSummaryRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
         const reply=summarizeChanges ? await summarizeChanges() : null;
         return send('feedback',reply || 'I can’t read your Git changes here.');
+      }
+      if(namedChangeHint && !namedChangeSummaryRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        const reply=explainChange ? await explainChange('next',namedChangeHint) : null;
+        return send('feedback',reply || 'I can’t explain code changes here.');
       }
       if(codeExplainRequest(text) || codeExplainContinueRequest(text) || codeExplainPreviousRequest(text) ||
         codeExplainRestartRequest(text) || codeExplainRepeatRequest(text)){

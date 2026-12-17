@@ -22,11 +22,15 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 3. ~~**Repeat last diff explanation on “say that again”.**~~ Walkthrough phrases re-speak the current stop without advancing; gesture repeats stay on `lastAction` (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 
-4. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
+4. ~~**Voice named-file diff explain and per-file summary.**~~ “Explain changes in checkout.ts”, “what changed in util.mjs”, and similar phrases match changed paths in the current diff, speak that file’s stops or inventory, and walkthrough follow-ups keep `progress.file` without requiring the editor title to stay on that file (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 
-5. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
+5. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
 
-6. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+6. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
+
+7. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+
+8. **Open diff viewer by voice.** Local phrase to launch the existing viewer window for visual diff navigation without the dock menu.
 
 ## Next
 

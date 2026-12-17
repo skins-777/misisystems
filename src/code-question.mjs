@@ -1,8 +1,14 @@
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
 import { requestBody } from './navigation.mjs';
+
+export const activeChangedFile = Symbol('activeChangedFile');
 
 function normalize(raw) {
   return requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+}
+
+function normalizeNamedFile(raw) {
+  return requestBody(raw).toLowerCase().replace(/[?!,'"]/g, '').trim();
 }
 
 const codeExplain =
@@ -22,6 +28,15 @@ const codeChangeSummary =
 
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;
+
+const namedChangeExplain =
+  /^(?:explain|walk me through) (?:the )?changes? in (.+)$/;
+
+const namedChangeSummary =
+  /^what(?:'?s|s)? changed in (.+)$/;
+
+const namedChangeExplainAlt =
+  /^explain (.+) changes?$/;
 
 const declined =
   /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file|the page is spinning|the window moved|the cursor is jumping|i(?:'?m| am) working on a project|i need to get some sleep|i(?:'?m| am) going to bed|i like dancing|i love to dance)$/;
@@ -78,6 +93,50 @@ export function formatChangeSummary(files, steps) {
 export function codeExplainRepeatRequest(raw) {
   if (typeof raw !== 'string') return false;
   return codeExplainRepeat.test(normalize(raw));
+}
+
+export function namedChangeFileHint(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = normalizeNamedFile(raw);
+  for (const pattern of [namedChangeExplain, namedChangeSummary, namedChangeExplainAlt]) {
+    const match = text.match(pattern);
+    if (match) {
+      const parsed = parseNamedFileHint(match[1]);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
+export function namedChangeSummaryRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return namedChangeSummary.test(normalizeNamedFile(raw));
+}
+
+const blockedFileHints = new Set(['this repo', 'the repo', 'my repo', 'the diff', 'this diff']);
+
+function parseNamedFileHint(hint) {
+  const trimmed = hint.trim().toLowerCase();
+  if (trimmed === 'this file' || trimmed === 'this' || trimmed === 'the file') return activeChangedFile;
+  if (blockedFileHints.has(trimmed)) return null;
+  return hint.trim();
+}
+
+export function matchChangedFile(hint, files) {
+  if (hint === activeChangedFile || !hint || !files?.length) return hint === activeChangedFile ? activeChangedFile : null;
+  const needle = String(hint).toLowerCase().replace(/\s+/g, '');
+  const entries = files.map(f => ({ path: f.path, base: basename(f.path), stem: basename(f.path, extname(f.path)) }));
+  const exact = entries.find(f => f.base.toLowerCase() === needle || f.path.toLowerCase() === needle);
+  if (exact) return exact.path;
+  const stemNeedle = needle.replace(/\.[^.]+$/, '');
+  const stems = entries.filter(f => f.stem.toLowerCase() === stemNeedle);
+  if (stems.length === 1) return stems[0].path;
+  if (stems.length > 1) return null;
+  const suffix = entries.filter(f => f.path.toLowerCase().endsWith(needle.replace(/^\//, '')));
+  if (suffix.length === 1) return suffix[0].path;
+  const partial = entries.filter(f => f.base.toLowerCase().includes(needle));
+  if (partial.length === 1) return partial[0].path;
+  return null;
 }
 
 export function repeatDiffStep(steps, progress, filePath) {
