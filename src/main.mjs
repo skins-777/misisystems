@@ -250,6 +250,7 @@ async function start() {
       summarizeChanges:hint=>desktop.summarizeChanges(hint),
       openDiffViewer:()=>desktop.openViewer(),
       openChangedFile:hint=>desktop.openChangedFile(hint),
+      beginChangesWalkthrough:()=>desktop.beginChangesWalkthrough(),
       chooseGitRepository:()=>desktop.chooseGitRepository(),
       runRepoTests:()=>desktop.runTests(),
       runRepoPackageScript:script=>desktop.runPackageScript(script),

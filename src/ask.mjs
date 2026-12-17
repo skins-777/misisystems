@@ -24,7 +24,7 @@ import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
   namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, openFirstChangedFileRequest,
-  chooseGitRepositoryRequest, firstChangedFile,
+  chooseGitRepositoryRequest, firstChangedFile, beginChangesWalkthroughRequest,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -34,7 +34,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -269,6 +269,14 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         repoTasks.reset();
         const reply=openChangedFile ? await openChangedFile(firstChangedFile) : null;
         return send('feedback',reply || 'I can’t open files here.');
+      }
+      if(beginChangesWalkthroughRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=beginChangesWalkthrough ? await beginChangesWalkthrough() : null;
+        return send('feedback',reply || 'I can’t explain code changes here.');
       }
       const openFileHint=openChangedFileHint(text);
       if(openFileHint!==null){
