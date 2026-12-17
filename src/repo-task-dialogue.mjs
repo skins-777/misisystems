@@ -40,7 +40,7 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     return runTestsRequest(text) || !!runPackageScriptRequest(text);
   }
 
-  function offerRun(kind, script) {
+  function offerRun(kind, script, intro = '') {
     const name = repoName();
     if (!name) {
       say('Choose a trusted Git repository first.');
@@ -48,8 +48,13 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     }
     pending = { kind, script };
     const label = kind === 'runTests' ? 'tests' : script;
-    say(`Run ${label} in ${name}? Say yes or no.`);
+    const lead = intro ? `${intro.trim()} ` : '';
+    say(`${lead}Run ${label} in ${name}? Say yes or no.`);
     return true;
+  }
+
+  function queueRunTests(intro) {
+    return offerRun('runTests', undefined, intro);
   }
 
   function offerRunTests() {
@@ -113,5 +118,5 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     say(result.summary);
   }
 
-  return { wanted, offerRunTests, respond, reset };
+  return { wanted, offerRunTests, queueRunTests, respond, reset };
 }

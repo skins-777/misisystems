@@ -7,7 +7,7 @@ import {
   firstChangedPath, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
-import { repoDisplayName, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
+import { repoDisplayName, resolveTestCommand, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -319,6 +319,29 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     }
   }
 
+  async function chooseGitRepositoryAndRunTests() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const result = await dialog.showOpenDialog(dock, {
+        properties: ['openDirectory'],
+        title: 'Choose a trusted Git repository',
+      });
+      if (result.canceled) return 'Cancelled.';
+      try {
+        const selected = result.filePaths[0];
+        const data = await adoptRepository(selected);
+        const spec = await resolveTestCommand(selected);
+        if (!spec) return `Watching ${data.name}. No test script found in package.json.`;
+        return { confirmRunTests: true, intro: `Watching ${data.name}.` };
+      } catch {
+        return 'Choose a trusted Git folder with a readable diff.';
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openChangedFile(fileHint) {
     if (busy || viewer.isVisible() || asking()) return null;
     if (!folder) return 'Choose a trusted Git repository first.';
@@ -343,7 +366,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return {
     show, invoke, openViewer, explainChange, summarizeChanges, beginChangesWalkthrough,
-    chooseGitRepositoryAndBeginWalkthrough, openChangedFile, chooseGitRepository,
+    chooseGitRepositoryAndBeginWalkthrough, chooseGitRepositoryAndRunTests, openChangedFile, chooseGitRepository,
     runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,

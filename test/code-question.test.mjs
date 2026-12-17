@@ -4,7 +4,7 @@ import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, formatChangeSummary,
-  chooseGitRepositoryRequest,
+  chooseGitRepositoryRequest, chooseGitRepositoryAndRunTestsRequest,
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
   nextDiffStep, openChangedFileHint, openFirstChangedFileRequest, prevDiffStep, repeatDiffStep,
   activeChangedFile, firstChangedPath, beginChangesWalkthroughRequest, beginWalkthroughSpeech,
@@ -85,10 +85,33 @@ test('pick-repo-then-explain phrases are recognized without matching choose-repo
     'pick a git repo',
     'explain my changes',
     'start explaining my changes',
-    'pick a git repo and run the tests',
     'choose git repository and open first changed file',
   ]) {
     assert.equal(chooseGitRepositoryAndBeginWalkthroughRequest(phrase), false, phrase);
+    assert.equal(chooseGitRepositoryAndRunTestsRequest(phrase), false, `explainChain:${phrase}`);
+  }
+});
+
+test('pick-repo-then-run-tests phrases are recognized without matching choose-repo or run-tests alone', () => {
+  for (const phrase of [
+    'pick a git repo and run the tests',
+    'choose git repository and run tests',
+    'select a repo and run unit tests',
+    'pick git repo and run the test suite',
+    'choose a git repository and then run the tests',
+    'Mochi pick a git repo and run the tests',
+  ]) {
+    assert.equal(chooseGitRepositoryAndRunTestsRequest(phrase), true, phrase);
+    assert.equal(chooseGitRepositoryRequest(phrase), false, `choose:${phrase}`);
+    assert.equal(chooseGitRepositoryAndBeginWalkthroughRequest(phrase), false, `explain:${phrase}`);
+  }
+  for (const phrase of [
+    'run the tests',
+    'pick a git repo',
+    'pick a git repo and run build',
+    'choose git repository and explain my changes',
+  ]) {
+    assert.equal(chooseGitRepositoryAndRunTestsRequest(phrase), false, phrase);
   }
 });
 

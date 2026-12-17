@@ -252,6 +252,7 @@ async function start() {
       openChangedFile:hint=>desktop.openChangedFile(hint),
       beginChangesWalkthrough:()=>desktop.beginChangesWalkthrough(),
       chooseGitRepositoryAndBeginWalkthrough:()=>desktop.chooseGitRepositoryAndBeginWalkthrough(),
+      chooseGitRepositoryAndRunTests:()=>desktop.chooseGitRepositoryAndRunTests(),
       chooseGitRepository:()=>desktop.chooseGitRepository(),
       runRepoTests:()=>desktop.runTests(),
       runRepoPackageScript:script=>desktop.runPackageScript(script),

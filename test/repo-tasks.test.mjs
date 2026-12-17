@@ -166,6 +166,19 @@ test('repo task dialogue confirms before running build', async () => {
   assert.equal(spoken.at(-1), 'Build finished.');
 });
 
+test('repo task dialogue can queue test confirmation with an adoption intro', () => {
+  const spoken = [];
+  const dialogue = repoTaskDialogue({
+    say: text => spoken.push(text),
+    runTests: async () => 'Tests passed.',
+    repoName: () => 'demo-repo',
+  });
+  assert.equal(dialogue.queueRunTests('Watching demo-repo.'), true);
+  assert.match(spoken.at(-1), /Watching demo-repo\./);
+  assert.match(spoken.at(-1), /Run tests in demo-repo/i);
+  assert.equal(dialogue.respond('yes'), true);
+});
+
 test('repo task dialogue confirms before running tests', async () => {
   const spoken = [];
   let ran = false;
