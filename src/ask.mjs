@@ -21,7 +21,7 @@ import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
-  codeChangeSummaryRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
+  codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
   namedChangeFileHint, namedChangeSummaryRequest,
 } from './code-question.mjs';
 
@@ -32,7 +32,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -233,6 +233,16 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         const reply=summarizeChanges ? await summarizeChanges() : null;
         return send('feedback',reply || 'I can’t read your Git changes here.');
+      }
+      if(codeDiffViewerRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        if(openDiffViewer){
+          openDiffViewer();
+          return send('feedback','Opening diff viewer.');
+        }
+        return send('feedback','Diff viewer is not available here.');
       }
       if(namedChangeHint && !namedChangeSummaryRequest(text)){
         pointer.reset();

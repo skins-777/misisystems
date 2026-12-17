@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
-  codeChangeSummaryRequest, codeExplainRepeatRequest, formatChangeSummary, declinedOpenQuestion, idleDismissReply,
-  namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
+  codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, formatChangeSummary,
+  declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
+  nextDiffStep, prevDiffStep, repeatDiffStep,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -62,6 +63,31 @@ test('spoken file hints resolve against the current diff file list', () => {
   assert.equal(matchChangedFile('lib/helpers.mjs', files), 'lib/helpers.mjs');
   assert.equal(matchChangedFile('missing.ts', files), null);
   assert.equal(matchChangedFile('helpers', [{ path: 'a/helpers.ts' }, { path: 'b/helpers.ts' }]), null);
+});
+
+test('spoken requests open the diff viewer without stepping the walkthrough', () => {
+  for (const phrase of [
+    'open diff viewer',
+    'open the diff viewer',
+    'show diff viewer',
+    'show the diff viewer',
+    'show me the diff viewer',
+    'bring up the diff viewer',
+    'launch diff viewer',
+    'Mochi please open the diff viewer',
+  ]) {
+    assert.equal(codeDiffViewerRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'open diff',
+    'explain this diff',
+    'what files changed',
+    'open youtube',
+    'open chrome',
+    'show sample file',
+  ]) {
+    assert.equal(codeDiffViewerRequest(phrase), false, phrase);
+  }
 });
 
 test('spoken change inventory questions are recognized locally', () => {

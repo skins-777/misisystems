@@ -247,7 +247,8 @@ async function start() {
     ask=await setupAsk({dock,createWindow,pointAt,hide,test,
       blocked:()=>!!armed || viewer.isVisible() || desktop.busy(),
       explainChange:(mode,hint)=>desktop.explainChange(mode,hint),
-      summarizeChanges:hint=>desktop.summarizeChanges(hint)});
+      summarizeChanges:hint=>desktop.summarizeChanges(hint),
+      openDiffViewer:()=>desktop.openViewer()});
     recall=()=>{
       if(quitting || dock.isDestroyed()) return;
       ask.recall();
