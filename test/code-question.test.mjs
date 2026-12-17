@@ -136,6 +136,8 @@ test('spoken choose-repo phrases are recognized without matching open-file hints
     'select trusted git repository',
     'switch git repository',
     'open git repository picker',
+    'open a git repository',
+    'open the git repo folder',
     'Mochi please choose a git repo',
   ]) {
     assert.equal(chooseGitRepositoryRequest(phrase), true, phrase);

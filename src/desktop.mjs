@@ -7,7 +7,10 @@ import {
   firstChangedPath, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
-import { repoDisplayName, resolveTestCommand, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
+import {
+  repoDisplayName, repositoryPickFeedback, resolveTestCommand, runRepoPackageScript, runRepoTests,
+  spokenRepositoryStatus,
+} from './repo-tasks.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -192,15 +195,30 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       if (result.canceled) return 'Cancelled.';
       try {
         const data = await adoptRepository(result.filePaths[0]);
-        return data.files.length
-          ? `Watching ${data.name}. Open a changed file, then ask me to explain the code.`
-          : `Watching ${data.name} on demand. Save a tracked change first.`;
+        return repositoryPickFeedback(data);
       } catch {
         return 'Choose a trusted Git folder with a readable diff.';
       }
     } finally {
       busy = false;
     }
+  }
+
+  async function useSample() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      folder = undefined;
+      progress = null;
+      await persistSession();
+      return spokenRepositoryStatus();
+    } finally {
+      busy = false;
+    }
+  }
+
+  function repositoryStatus() {
+    return spokenRepositoryStatus(folder);
   }
 
   async function choose() {
@@ -367,7 +385,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   return {
     show, invoke, openViewer, explainChange, summarizeChanges, beginChangesWalkthrough,
     chooseGitRepositoryAndBeginWalkthrough, chooseGitRepositoryAndRunTests, openChangedFile, chooseGitRepository,
-    runTests, runPackageScript,
+    useSample, repositoryStatus, runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,
   };

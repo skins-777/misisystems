@@ -8,9 +8,45 @@ import {
   commandOutputTarget, commandOutputMoreTarget,
   resolveTestCommand, resolvePackageScript, summarizeTestOutput,
   spokenTestDetail, speakTestOutputPage, testLogPlain,
-  repoDisplayName,
+  repoDisplayName, repositoryPickFeedback, spokenRepositoryStatus,
+  currentRepositoryRequest, useSampleRequest,
 } from '../src/repo-tasks.mjs';
 import { repoTaskDialogue } from '../src/repo-task-dialogue.mjs';
+
+test('use-sample and active-repo phrases are recognized without matching run-tests or choose-repo', () => {
+  for (const phrase of [
+    'use sample',
+    'switch to sample repo',
+    'show the sample diff',
+    'Mochi use sample project',
+  ]) {
+    assert.equal(useSampleRequest(phrase), true, phrase);
+    assert.equal(runTestsRequest(phrase), false, `tests:${phrase}`);
+    assert.equal(currentRepositoryRequest(phrase), false, `status:${phrase}`);
+  }
+  for (const phrase of [
+    'which git repo am i using',
+    'what repository am i using',
+    "what's the current git repository",
+    'which repo is this',
+    'Mochi what repo am I on',
+  ]) {
+    assert.equal(currentRepositoryRequest(phrase), true, phrase);
+    assert.equal(useSampleRequest(phrase), false, `sample:${phrase}`);
+  }
+  for (const phrase of ['run the tests', 'choose git repository', 'explain this code']) {
+    assert.equal(useSampleRequest(phrase), false, `sample:${phrase}`);
+    assert.equal(currentRepositoryRequest(phrase), false, `status:${phrase}`);
+  }
+});
+
+test('spokenRepositoryStatus and repositoryPickFeedback describe sample vs trusted folders', () => {
+  assert.equal(spokenRepositoryStatus(), 'Using the sample checkout.ts diff.');
+  assert.equal(spokenRepositoryStatus('C:\\work\\misisystems'), 'Trusted repository misisystems.');
+  assert.match(repositoryPickFeedback({ name: 'demo', files: [{ path: 'a.ts' }, { path: 'b.ts' }] }), /demo/);
+  assert.match(repositoryPickFeedback({ name: 'demo', files: [{ path: 'a.ts' }, { path: 'b.ts' }] }), /2 changed files/);
+  assert.match(repositoryPickFeedback({ name: 'demo', files: [] }), /Save a tracked change/);
+});
 
 test('run-build and lint phrasing is recognized without matching install or custom scripts', () => {
   for (const [phrase, script] of [

@@ -31,7 +31,7 @@ const codeDiffViewerOpen =
   /^(?:(?:open|show|bring up|launch) (?:the )?diff viewer|show me (?:the )?diff viewer)$/;
 
 const chooseGitRepository =
-  /^(?:(?:choose|pick|select|switch) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)?|open (?:the )?(?:git )?repo(?:sitory)? (?:picker|chooser|dialog))$/;
+  /^(?:(?:choose|pick|select|switch) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)?|open (?:a |the )?git repo(?:sitory)?(?: folder)?|open (?:the )?git repo(?:sitory)? (?:picker|chooser|dialog))$/;
 
 const chooseGitRepositoryAndBeginWalkthrough =
   /^(?:(?:choose|pick|select) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)? and (?:then )?(?:explain my changes|walk me through my changes|start explaining(?: my changes)?|begin (?:my |the )?code walkthrough))$/;
