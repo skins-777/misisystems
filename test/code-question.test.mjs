@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
-import { codeExplainRequest, declinedOpenQuestion, nextDiffStep } from '../src/code-question.mjs';
+import { codeExplainRequest, declinedOpenQuestion, idleDismissReply, nextDiffStep } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
   for (const phrase of [
@@ -55,9 +55,23 @@ test('unsupported open questions get a clear decline instead of a gesture shrug'
     'what is the weather like',
     'what is two plus two',
     'what is 10 minus 3',
+    'the page is spinning',
+    'the window moved',
+    'the cursor is jumping',
+    'i am working on a project',
+    "i'm working on a project",
+    'i need to get some sleep',
+    'i am going to bed',
+    "i'm going to bed",
+    'i like dancing',
+    'i love to dance',
   ]) {
     assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
   }
+  for (const phrase of ['never mind', 'nevermind', 'forget it', 'Mochi never mind']) {
+    assert.equal(idleDismissReply(phrase), 'Okay.', phrase);
+  }
+  assert.equal(idleDismissReply('explain this code'), null);
   for (const phrase of [
     'explain this code',
     'come to my cursor',
