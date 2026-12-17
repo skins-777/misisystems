@@ -27,7 +27,7 @@ export function videoDialogue(){
     if(pending?.until) pending={...pending,until:Date.now()+openFor};
   }
   async function respond(input,hwnd,uncertain,results,current){
-    const text=input.toLowerCase().trim().replace(/^(?:hey )?mochi /,'')
+    const text=input.toLowerCase().trim().replace(/^(?:hey )?(?:miso|mee so|mochi) /,'')
       .replace(/^(?:please |(?:can|could|would) you )+/,'').replace(/ please$/,'');
     const previous=pending;
     reset();

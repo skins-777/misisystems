@@ -8,7 +8,7 @@ const cardinals=['one','two','three','four','five','six','seven','eight','nine',
 export function mediaRequest(raw,inYoutube=false){
   const text=raw.toLowerCase().replace(/[?!.，,]/g,'').replace(/\s+/g,' ').trim()
     .replace(/\byou tube\b/g,'youtube')
-    .replace(/^(?:hey )?mochi /,'').replace(/^(?:please )?(?:(?:could|would|will|can) you |would you mind )?(?:please )?/,'')
+    .replace(/^(?:hey )?(?:miso|mee so|mochi) /,'').replace(/^(?:please )?(?:(?:could|would|will|can) you |would you mind )?(?:please )?/,'')
     .replace(/ (?:for me|please)$/,'');
   if(/^(?:open|launch|go to|bring up|pull up|take me to|show me|opening) youtube$/.test(text)) return {kind:'open'};
   const search=text.match(/^(?:search(?: youtube)? for|search youtube|look up|find|show me) (.{1,110}?)(?: on youtube)?$/);
@@ -33,7 +33,7 @@ export function repeatRequest(raw){
 export function desktopRequest(raw,inYoutube=false){
   if(typeof raw!=='string'||raw.length>240||/[\r\n\0]/.test(raw)) return null;
   const commandBody=requestBody(raw)
-    .replace(/^(?:hey )?(?:mochi|mo chi|mow chee|margie|marty|march he|much he) /,'')
+    .replace(/^(?:hey )?(?:miso|mee so|mochi|mo chi|mow chee|margie|marty|march he|much he) /,'')
     .replace(/^(?:please )?(?:(?:could|would|will|can) you |would you mind )?(?:please )?/,'');
   const typed=commandBody.match(/^(?:type out|type in|type|enter the text|write the words) (.{1,220})$/);
   if(typed) return {kind:'type',text:typed[1]};

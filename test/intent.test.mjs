@@ -6,6 +6,7 @@ import { createInterpreter } from '../src/intent.mjs';
 
 test('YouTube commands require explicit verbs and constrain searches and indexes',()=>{
   assert.deepEqual(mediaRequest('Mochi can you open YouTube?'),{kind:'open'});
+  assert.deepEqual(mediaRequest('Miso can you open YouTube?'),{kind:'open'});
   assert.deepEqual(mediaRequest('could you search for pew die pie',true),{kind:'search',query:'PewDiePie'});
   assert.deepEqual(mediaRequest('look up jazz on youtube'),{kind:'search',query:'jazz'});
   assert.deepEqual(mediaRequest('click the third video',true),{kind:'play',index:2});

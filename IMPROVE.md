@@ -1,6 +1,6 @@
 # Improvement loop
 
-Future agents improve Mochi one pull request at a time. The loop is mechanical: a small change, a regression check, and a squash merge only when the gate and CI agree.
+Future agents improve Miso one pull request at a time. The loop is mechanical: a small change, a regression check, and a squash merge only when the gate and CI agree.
 
 ## Rules
 
