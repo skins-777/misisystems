@@ -28,7 +28,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 6. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
 
-7. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+7. **Session memory across restarts.** Persist open confirmations and short conversational context in `userData` with explicit sleep/reset boundaries. ~~Trusted Git repo choice and diff walkthrough position survive app restarts (`src/desktop-session.mjs`, `src/desktop.mjs`, `test/desktop-session.test.mjs`).~~
 
 8. **Open diff viewer by voice.** Local phrase to launch the existing viewer window for visual diff navigation without the dock menu.
 
@@ -45,6 +45,8 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 5. ~~**Speech routing scores are outside CI.**~~
 
 ## Next
+
+- ~~**Changed-files overview by voice.**~~ “What files changed?”, “summarize my changes”, and similar phrases speak a local repo-wide list (paths and change counts) from the same Git diff as the walkthrough, without stepping line by line (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 
 - ~~**Page-reader phrases.**~~ “Keep going” and “go on” continue page reading like “read more”, with the same window guardrails (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 - ~~**Open screen questions without OpenAI.**~~ “What does this button do?”, “what will this button do?”, and similar link/control phrasing in natural mode now list visible controls through the page reader (`controls` UIA pass), same as “what can I click here?”. Free-form semantics still need OpenAI or README explain-back; `unclear` transcripts still skip the page-reader path.

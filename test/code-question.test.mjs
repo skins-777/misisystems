@@ -72,6 +72,8 @@ test('spoken change inventory questions are recognized locally', () => {
     'how many files changed',
     'how many changes are there',
     'Mochi how many changes did I make',
+    'summarize my changes',
+    'summarize the changes',
   ]) {
     assert.equal(codeChangeSummaryRequest(phrase), true, phrase);
   }
