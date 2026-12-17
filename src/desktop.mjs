@@ -6,6 +6,7 @@ import {
   activeChangedFile, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
+import { repoDisplayName, runRepoTests } from './repo-tasks.mjs';
 
 export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isArmed, settings, asking }) {
   let drag, folder, progress, busy = false;
@@ -225,7 +226,16 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     dock.webContents.send('look',{x:x/d,y:y/d});
   },32);
   dock.once('closed',()=>clearInterval(timer));
+  async function runTests() {
+    if (!folder) return 'Choose a trusted Git repository first.';
+    return runRepoTests(folder);
+  }
+
   await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
-  return { show, invoke, openViewer, explainChange, summarizeChanges, busy:()=>busy };
+  return {
+    show, invoke, openViewer, explainChange, summarizeChanges, runTests,
+    repoName: () => repoDisplayName(folder),
+    busy: () => busy,
+  };
 }
