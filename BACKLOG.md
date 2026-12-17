@@ -20,7 +20,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 2. ~~**Voice summary of changed files.**~~ “What files changed?”, “how many changes are there?”, and similar inventory phrases read the current Git diff locally and speak each filename with its stop count (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`). Does not switch files or repeat the last explanation.
 
-3. **Repeat last diff explanation on “say that again”.** `repeatRequest` still replays desktop actions, not the last spoken walkthrough step; keep the last explanation in voice context for code questions.
+3. ~~**Repeat last diff explanation on “say that again”.**~~ Walkthrough phrases re-speak the current stop without advancing; gesture repeats stay on `lastAction` (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 
 4. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
 
