@@ -44,12 +44,13 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 ## Next
 
 - ~~**On-page control listing phrasing.**~~ “What buttons are on this page?”, “what links are here?”, and “what are the controls on this screen?” list visible controls through the page reader like “what can I click here?” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
-- ~~**Local declines for common chit-chat.**~~ Natural mode now declines volume and pointer-location questions (`where is my mouse`, `what is the volume`, `turn up the volume`, and similar) with the same spoken line as weather, time, and jokes (`src/code-question.mjs`, `test/code-question.test.mjs`). Other small talk still falls through to MiniLM unknown.
+- ~~**Local declines for common chit-chat.**~~ Volume, mouse or cursor location, and “move this file” now get the same spoken decline as weather, time, and jokes in natural mode (`src/code-question.mjs`, `test/code-question.test.mjs`). Also declines volume level questions (`what is the volume`, `how loud is it`), `where is the pointer`, and `raise the volume a little`. Gesture commands, code explain, and page-reader screen questions are unchanged.
+- ~~**Page-reader continuations.**~~ “Read the rest” and “read on” continue chunked page reading like “read more” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 
 ## Next
 
 - **More chit-chat declines.** Variants such as “tell me about the weather” and “what is two plus two” still reach MiniLM unknown; extend the same local decline pattern when they should not open a screen-intent guess.
-- ~~**Page-reader continuations.**~~ “Read the rest” and “read on” continue chunked page reading like “read more” (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
+- **Conversational filler declines.** MiniLM still absorbs phrases like “never mind”, “the page is spinning”, and “I am working on a project” as unknown; decide which deserve a spoken decline versus a future cancel or empathy gesture.
 
 ## Checked, 2026-12-16
 
