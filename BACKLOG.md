@@ -50,6 +50,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 ## Next
 
 - ~~**More chit-chat declines.**~~ Weather phrasing (“tell me about the weather”, “how’s the weather”, “what is the weather like”) and simple arithmetic questions (“what is two plus two”) now get the same spoken decline before MiniLM (`src/code-question.mjs`, `test/code-question.test.mjs`). Code explain, page reader, and gesture commands are unchanged.
+- ~~**Chit-chat decline gaps after apostrophe normalize.**~~ Stripped contractions (`what's the weather`, `what's the time`), `decrease`/`bring` volume phrasing, and bare `increase volume` now decline like the phrases shipped in #28–#30 (`src/code-question.mjs`, `test/code-question.test.mjs`).
 - **Conversational filler declines.** MiniLM still absorbs phrases like “never mind”, “the page is spinning”, and “I am working on a project” as unknown; decide which deserve a spoken decline versus a future cancel or empathy gesture.
 
 ## Checked, 2026-12-16
