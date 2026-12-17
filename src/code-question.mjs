@@ -10,6 +10,12 @@ const codeExplain =
 const codeExplainContinue =
   /^(?:next change|what(?:'?s| is) the next change|explain (?:the )?next change|what else changed|another change|continue explaining|keep explaining|explain (?:the )?next part)$/;
 
+const codeExplainPrevious =
+  /^(?:previous change|what(?:'?s| was) the (?:previous|last) change|go (?:to |back (?:to )?)?the previous change|go back a change|last change)$/;
+
+const codeExplainRestart =
+  /^(?:restart (?:the )?walkthrough|restart explaining|start over|from the beginning|begin again)$/;
+
 const declined =
   /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file|the page is spinning|the window moved|the cursor is jumping|i(?:'?m| am) working on a project|i need to get some sleep|i(?:'?m| am) going to bed|i like dancing|i love to dance)$/;
 
@@ -30,15 +36,42 @@ export function codeExplainContinueRequest(raw) {
   return codeExplainContinue.test(normalize(raw));
 }
 
+export function codeExplainPreviousRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return codeExplainPrevious.test(normalize(raw));
+}
+
+export function codeExplainRestartRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return codeExplainRestart.test(normalize(raw));
+}
+
 export function declinedOpenQuestion(raw) {
   if (typeof raw !== 'string') return null;
   return declined.test(normalize(raw)) ? 'I can’t answer that yet.' : null;
 }
 
-export function nextDiffStep(steps, progress, filePath) {
-  const fileSteps = steps.filter(s => s.file === filePath);
-  if (!fileSteps.length) return null;
-  const last = fileSteps.findIndex(s =>
+function fileDiffSteps(steps, filePath) {
+  return steps.filter(s => s.file === filePath);
+}
+
+function currentStepIndex(fileSteps, progress) {
+  return fileSteps.findIndex(s =>
     s.file === progress?.file && s.line === progress.line && s.explanation === progress.explanation);
+}
+
+export function nextDiffStep(steps, progress, filePath) {
+  const fileSteps = fileDiffSteps(steps, filePath);
+  if (!fileSteps.length) return null;
+  const last = currentStepIndex(fileSteps, progress);
   return fileSteps[(last + 1) % fileSteps.length];
+}
+
+export function prevDiffStep(steps, progress, filePath) {
+  if (!progress) return null;
+  const fileSteps = fileDiffSteps(steps, filePath);
+  if (!fileSteps.length) return null;
+  const last = currentStepIndex(fileSteps, progress);
+  if (last < 0) return null;
+  return fileSteps[(last - 1 + fileSteps.length) % fileSteps.length];
 }

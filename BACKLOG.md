@@ -66,6 +66,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 ## Next
 
 - ~~**Voice continues the Git diff walkthrough.**~~ Phrases like “next change”, “what else changed”, and “continue explaining” call the same local `explainChange()` step as “explain this code”, matching repeated Ctrl+Alt+M (`src/code-question.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
+- ~~**Voice walks the diff backward or from the start.**~~ “Previous change” / “last change” and “restart walkthrough” / “start over” step backward or reset progress in the same local `explainChange()` path (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 
 ## Checked, 2026-12-16
 
