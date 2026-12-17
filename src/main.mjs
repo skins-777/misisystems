@@ -254,6 +254,8 @@ async function start() {
       chooseGitRepositoryAndBeginWalkthrough:()=>desktop.chooseGitRepositoryAndBeginWalkthrough(),
       chooseGitRepositoryAndRunTests:()=>desktop.chooseGitRepositoryAndRunTests(),
       chooseGitRepository:()=>desktop.chooseGitRepository(),
+      useSample:()=>desktop.useSample(),
+      repositoryStatus:()=>desktop.repositoryStatus(),
       runRepoTests:()=>desktop.runTests(),
       runRepoPackageScript:script=>desktop.runPackageScript(script),
       repoName:()=>desktop.repoName()});

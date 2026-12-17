@@ -12,6 +12,12 @@ const maxOutputChars = 120_000;
 const runTestsPhrase =
   /^(?:run (?:the )?tests|run unit tests|run the test suite|run pnpm test|run npm test)$/;
 
+const useSamplePhrase =
+  /^(?:use|switch to|show)(?: the)? sample(?: (?:repo|repository|project|diff))?$/;
+
+const currentRepositoryPhrase =
+  /^(?:(?:which|what) (?:git )?repo(?:sitory)?(?: am i (?:on|using)| is (?:this|active|selected))?|(?:which|what) repository am i using|what(?:'?s| is) (?:the )?(?:current |active )?(?:git )?repo(?:sitory)?)$/;
+
 /** npm scripts Mochi may run after voice confirmation (not install, start, deploy, or arbitrary names). */
 export const confirmablePackageScripts = new Set(['build', 'lint', 'check', 'typecheck']);
 
@@ -55,16 +61,45 @@ export const commandOutputRunPrompt = {
 
 export const testOutputChunkSize = 400;
 
+function normalizeRepoVoice(raw) {
+  return requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+}
+
+export function useSampleRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return useSamplePhrase.test(normalizeRepoVoice(raw));
+}
+
+export function currentRepositoryRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return currentRepositoryPhrase.test(normalizeRepoVoice(raw));
+}
+
+export function spokenRepositoryStatus(folder) {
+  if (folder) return `Trusted repository ${repoDisplayName(folder)}.`;
+  return 'Using the sample checkout.ts diff.';
+}
+
+export function repositoryPickFeedback(data) {
+  if (!data?.name) return 'Choose a trusted Git folder with a readable diff.';
+  if (data.files?.length) {
+    const count = data.files.length;
+    const files = count === 1 ? '1 changed file' : `${count} changed files`;
+    return `Watching ${data.name} with ${files}.`;
+  }
+  return `Watching ${data.name}. Save a tracked change, then ask me to explain this code.`;
+}
+
 export function runTestsRequest(raw) {
   if (typeof raw !== 'string') return false;
-  const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+  const text = normalizeRepoVoice(raw);
   return runTestsPhrase.test(text);
 }
 
 export function runPackageScriptRequest(raw) {
   if (typeof raw !== 'string') return null;
-  if (runTestsPhrase.test(requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim())) return null;
-  const text = requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+  if (runTestsPhrase.test(normalizeRepoVoice(raw))) return null;
+  const text = normalizeRepoVoice(raw);
   const match = text.match(/^run (?:the )?(.+)$/);
   if (!match) return null;
   const script = runPackageScriptLabels[match[1].trim()];

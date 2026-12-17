@@ -15,6 +15,7 @@ import {requestBody,siteRequest,siteSuggestion} from './navigation.mjs';
 import { videoCandidate,videoTitleRequest } from './result-intent.mjs';
 import { desktopActions } from './desktop-actions.mjs';
 import { repoTaskDialogue } from './repo-task-dialogue.mjs';
+import { currentRepositoryRequest, useSampleRequest } from './repo-tasks.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -36,7 +37,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepositoryAndBeginWalkthrough,chooseGitRepositoryAndRunTests,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,beginChangesWalkthrough,chooseGitRepositoryAndBeginWalkthrough,chooseGitRepositoryAndRunTests,chooseGitRepository,useSample,repositoryStatus,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -288,6 +289,21 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         repoTasks.reset();
         const reply=chooseGitRepository ? await chooseGitRepository() : null;
         return send('feedback',reply || 'Repository picker is not available here.');
+      }
+      if(useSampleRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=useSample ? await useSample() : null;
+        return send('feedback',reply || 'Sample diff is not available here.');
+      }
+      if(currentRepositoryRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        const reply=repositoryStatus ? repositoryStatus() : null;
+        return send('feedback',reply || 'I can’t tell which repository is active here.');
       }
       if(openFirstChangedFileRequest(text)){
         pointer.reset();
