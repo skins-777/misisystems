@@ -3,8 +3,8 @@ import { basename, join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
 import {
-  activeChangedFile, beginWalkthroughSpeech, firstChangedFile, firstChangedPath, formatChangeSummary,
-  matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
+  activeChangedFile, beginWalkthroughSpeech, chooseRepoBeginWalkthroughSpeech, firstChangedFile,
+  firstChangedPath, formatChangeSummary, matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
 import { repoDisplayName, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
@@ -266,26 +266,54 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     return runRepoPackageScript(folder, script);
   }
 
+  async function startWalkthroughOnRepositoryData(data, root, repoLabel = '') {
+    if (!data.files.length) return 'No changed lines yet.';
+    const path = firstChangedPath(data.files);
+    if (!path) return 'No changed files yet.';
+    const step = nextDiffStep(data.steps, null, path);
+    if (!step) return 'No additions in that file yet.';
+    progress = step;
+    await persistSession();
+    let openedBasename = null;
+    const fullPath = join(root, path);
+    const err = await shell.openPath(fullPath);
+    if (!err) openedBasename = basename(path);
+    if (repoLabel) return chooseRepoBeginWalkthroughSpeech(repoLabel, openedBasename, step.explanation);
+    return beginWalkthroughSpeech(openedBasename, step.explanation);
+  }
+
   async function beginChangesWalkthrough() {
     if (busy || viewer.isVisible() || asking()) return null;
     busy = true;
     try {
       const data = folder ? await readRepository(folder) : await readSample();
-      if (!data.files.length) return 'No changed lines yet.';
-      const path = firstChangedPath(data.files);
-      if (!path) return 'No changed files yet.';
-      const step = nextDiffStep(data.steps, null, path);
-      if (!step) return 'No additions in that file yet.';
-      progress = step;
-      await persistSession();
-      let openedBasename = null;
-      const root = folder ?? sampleDir;
-      const fullPath = join(root, path);
-      const err = await shell.openPath(fullPath);
-      if (!err) openedBasename = basename(path);
-      return beginWalkthroughSpeech(openedBasename, step.explanation);
+      return startWalkthroughOnRepositoryData(data, folder ?? sampleDir);
     } catch {
       return 'Unable to read the change. Check Git, your repository and Windows OCR.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function chooseGitRepositoryAndBeginWalkthrough() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const result = await dialog.showOpenDialog(dock, {
+        properties: ['openDirectory'],
+        title: 'Choose a trusted Git repository',
+      });
+      if (result.canceled) return 'Cancelled.';
+      try {
+        const selected = result.filePaths[0];
+        const data = await adoptRepository(selected);
+        if (!data.files.length) {
+          return `Watching ${data.name} on demand. Save a tracked change, then ask me to explain the code.`;
+        }
+        return startWalkthroughOnRepositoryData(data, selected, data.name);
+      } catch {
+        return 'Choose a trusted Git folder with a readable diff.';
+      }
     } finally {
       busy = false;
     }
@@ -314,8 +342,8 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return {
-    show, invoke, openViewer, explainChange, summarizeChanges, beginChangesWalkthrough, openChangedFile,
-    chooseGitRepository,
+    show, invoke, openViewer, explainChange, summarizeChanges, beginChangesWalkthrough,
+    chooseGitRepositoryAndBeginWalkthrough, openChangedFile, chooseGitRepository,
     runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,

@@ -33,6 +33,9 @@ const codeDiffViewerOpen =
 const chooseGitRepository =
   /^(?:(?:choose|pick|select|switch) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)?|open (?:the )?(?:git )?repo(?:sitory)? (?:picker|chooser|dialog))$/;
 
+const chooseGitRepositoryAndBeginWalkthrough =
+  /^(?:(?:choose|pick|select) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)? and (?:then )?(?:explain my changes|walk me through my changes|start explaining(?: my changes)?|begin (?:my |the )?code walkthrough))$/;
+
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;
 
@@ -105,6 +108,11 @@ export function chooseGitRepositoryRequest(raw) {
   return chooseGitRepository.test(normalize(raw));
 }
 
+export function chooseGitRepositoryAndBeginWalkthroughRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return chooseGitRepositoryAndBeginWalkthrough.test(normalize(raw));
+}
+
 export function openFirstChangedFileRequest(raw) {
   if (typeof raw !== 'string') return false;
   return openFirstChangedFilePhrase.test(normalizeNamedFile(raw));
@@ -119,6 +127,13 @@ export function beginWalkthroughSpeech(openedBasename, explanation) {
   if (!explanation) return '';
   if (openedBasename) return `Opening ${openedBasename}. ${explanation}`;
   return explanation;
+}
+
+export function chooseRepoBeginWalkthroughSpeech(repoName, openedBasename, explanation) {
+  if (!explanation) return '';
+  const repoPrefix = repoName ? `Watching ${repoName}. ` : '';
+  if (openedBasename) return `${repoPrefix}Opening ${openedBasename}. ${explanation}`;
+  return `${repoPrefix}${explanation}`.trimEnd();
 }
 
 export function firstChangedPath(files) {
