@@ -7,15 +7,8 @@ function normalize(raw) {
 const codeExplain =
   /^(?:explain (?:this |the )?(?:code|change|diff|patch)(?: to me)?|what does this (?:code |change )?do|what does this do|walk me through (?:this |the )?(?:change|code|diff))$/;
 
-const declinedWeatherTime =
-  /^(?:what(?: time is it| is the time| is the weather|s the time|s the weather)|hows the weather|tell me (?:a joke|about the weather))$/;
-const declinedPointer =
-  /^where is (?:my |the )?(?:mouse|cursor)(?: pointer)?$/;
-const declinedVolume =
-  /^(?:(?:turn|raise|lower|increase|decrease) (?:the |up |down )*volume|(?:turn|bring) (?:the )?volume (?:up|down))(?: a (?:little|bit))?(?: please)?$/;
-const declinedTrivia = /^what is two plus two$/;
-
-const declined = [declinedWeatherTime, declinedPointer, declinedVolume, declinedTrivia];
+const declined =
+  /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file)$/;
 
 export function codeExplainRequest(raw) {
   if (typeof raw !== 'string') return false;
@@ -24,8 +17,7 @@ export function codeExplainRequest(raw) {
 
 export function declinedOpenQuestion(raw) {
   if (typeof raw !== 'string') return null;
-  const question = normalize(raw);
-  return declined.some(pattern => pattern.test(question)) ? 'I can’t answer that yet.' : null;
+  return declined.test(normalize(raw)) ? 'I can’t answer that yet.' : null;
 }
 
 export function nextDiffStep(steps, progress, filePath) {

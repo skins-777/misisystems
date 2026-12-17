@@ -28,23 +28,47 @@ test('spoken code questions are recognized after wake-word and politeness stripp
 test('unsupported open questions get a clear decline instead of a gesture shrug', () => {
   for (const phrase of [
     'what time is it',
+    'what is the time',
+    "what's the time",
     'what is the weather',
     "what's the weather",
-    "how's the weather",
-    'tell me about the weather',
     'tell me a joke',
     'where is my mouse',
-    'where is the cursor',
+    "where's my mouse",
+    'where is my cursor',
+    'where is the pointer',
+    'what is the volume',
+    'how loud is it',
     'turn up the volume',
     'turn down the volume',
-    'increase volume',
     'turn the volume up',
-    'Raise the volume a little',
+    'increase the volume',
+    'increase volume',
+    'decrease the volume',
+    'bring the volume down',
+    'lower the volume',
+    'raise the volume a little',
+    'move this file',
+    'tell me about the weather',
+    "how's the weather",
+    'how is the weather',
+    'what is the weather like',
     'what is two plus two',
+    'what is 10 minus 3',
   ]) {
     assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
   }
-  for (const phrase of ['explain this code', 'open youtube', 'zoom in', 'where is save']) {
+  for (const phrase of [
+    'explain this code',
+    'come to my cursor',
+    'follow my cursor with your eyes',
+    'go to sleep',
+    'open youtube',
+    'what does this button do',
+    'scroll down',
+    'zoom in',
+    'where is save',
+  ]) {
     assert.equal(declinedOpenQuestion(phrase), null, phrase);
   }
 });
