@@ -21,7 +21,7 @@ import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
-  declinedOpenQuestion, idleDismissReply,
+  codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -219,13 +219,14 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         return send('feedback','Nothing to repeat yet');
       }
       if(codeExplainRequest(text) || codeExplainContinueRequest(text) || codeExplainPreviousRequest(text) ||
-        codeExplainRestartRequest(text)){
+        codeExplainRestartRequest(text) || codeExplainRepeatRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
         let mode='next';
         if(codeExplainRestartRequest(text)) mode='restart';
         else if(codeExplainPreviousRequest(text)) mode='previous';
+        else if(codeExplainRepeatRequest(text)) mode='repeat';
         const reply=explainChange ? await explainChange(mode) : null;
         return send('feedback',reply || 'I can’t explain code changes here.');
       }

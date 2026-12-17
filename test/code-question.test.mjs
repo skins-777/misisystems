@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
-  declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep,
+  codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -149,6 +149,41 @@ test('diff voice answers cycle backward through the current file’s stops', asy
   assert.equal(third?.line, 11);
   assert.equal(prevDiffStep(steps, third, file)?.line, 9);
   assert.equal(prevDiffStep(steps, null, file), null);
+});
+
+test('spoken diff walkthrough can repeat the last explanation', () => {
+  for (const phrase of [
+    'say that again',
+    'say it again',
+    'repeat what you said',
+    'repeat the explanation',
+    'what did you just say',
+    'Mochi say that again',
+    'could you say that again',
+  ]) {
+    assert.equal(codeExplainRepeatRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'do that again',
+    'that again',
+    'repeat that',
+    'next change',
+    'explain this code',
+    'read more',
+  ]) {
+    assert.equal(codeExplainRepeatRequest(phrase), false, phrase);
+  }
+});
+
+test('repeatDiffStep keeps progress on the current stop', async () => {
+  const { steps } = await readSample();
+  const file = 'src/checkout.ts';
+  let progress = nextDiffStep(steps, null, file);
+  progress = nextDiffStep(steps, progress, file);
+  const again = repeatDiffStep(steps, progress, file);
+  assert.equal(again?.line, progress.line);
+  assert.equal(again?.explanation, progress.explanation);
+  assert.equal(repeatDiffStep(steps, null, file), null);
 });
 
 test('diff voice answers cycle through the current file’s stops', async () => {

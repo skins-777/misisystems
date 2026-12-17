@@ -67,6 +67,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 - ~~**Voice continues the Git diff walkthrough.**~~ Phrases like “next change”, “what else changed”, and “continue explaining” call the same local `explainChange()` step as “explain this code”, matching repeated Ctrl+Alt+M (`src/code-question.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
 - ~~**Voice walks the diff backward or from the start.**~~ “Previous change” / “last change” and “restart walkthrough” / “start over” step backward or reset progress in the same local `explainChange()` path (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
+- ~~**Repeat last spoken diff step.**~~ “Say that again”, “repeat what you said”, and similar phrases re-speak the current walkthrough stop without advancing (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`). Gesture repeats (“do that again”) stay on `lastAction`.
 
 ## Checked, 2026-12-16
 
