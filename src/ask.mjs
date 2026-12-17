@@ -23,7 +23,7 @@ import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
-  namedChangeFileHint, namedChangeSummaryRequest,
+  namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -33,7 +33,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -252,6 +252,15 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
           return send('feedback','Opening diff viewer.');
         }
         return send('feedback','Diff viewer is not available here.');
+      }
+      const openFileHint=openChangedFileHint(text);
+      if(openFileHint!==null){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=openChangedFile ? await openChangedFile(openFileHint) : null;
+        return send('feedback',reply || 'I can’t open files here.');
       }
       if(repoTasks.wanted(text)){
         pointer.reset();

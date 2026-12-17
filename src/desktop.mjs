@@ -1,5 +1,5 @@
 import { app, dialog, globalShortcut, ipcMain, Menu, screen, shell } from 'electron';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
 import {
@@ -235,10 +235,30 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     return runRepoPackageScript(folder, script);
   }
 
+  async function openChangedFile(fileHint) {
+    if (busy || viewer.isVisible() || asking()) return null;
+    if (!folder) return 'Choose a trusted Git repository first.';
+    busy = true;
+    try {
+      const data = await readRepository(folder);
+      if (!data.files.length) return 'No changed files yet.';
+      const resolved = await resolveChangedFile(data, fileHint);
+      if (resolved.error) return resolved.error;
+      const fullPath = join(folder, resolved.file.path);
+      const err = await shell.openPath(fullPath);
+      if (err) return `Could not open ${resolved.file.path}. ${err}`;
+      return `Opening ${basename(resolved.file.path)}.`;
+    } catch {
+      return 'Unable to open that file. Check your repository path.';
+    } finally {
+      busy = false;
+    }
+  }
+
   await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return {
-    show, invoke, openViewer, explainChange, summarizeChanges, runTests, runPackageScript,
+    show, invoke, openViewer, explainChange, summarizeChanges, openChangedFile, runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,
   };

@@ -249,6 +249,7 @@ async function start() {
       explainChange:(mode,hint)=>desktop.explainChange(mode,hint),
       summarizeChanges:hint=>desktop.summarizeChanges(hint),
       openDiffViewer:()=>desktop.openViewer(),
+      openChangedFile:hint=>desktop.openChangedFile(hint),
       runRepoTests:()=>desktop.runTests(),
       runRepoPackageScript:script=>desktop.runPackageScript(script),
       repoName:()=>desktop.repoName()});
