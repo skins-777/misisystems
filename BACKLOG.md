@@ -28,6 +28,16 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 ## Next
 
+1. ~~**Miso wake word and primary UI.**~~ “Hey Miso”, “Miso”, and phonetic **mee so** wake like legacy Mochi (Vosk grammar, Windows speech, command-prefix stripping). Dock label, settings window, and README intro use **Miso**; legacy **Mochi** / **Hey Mochi** stay accepted.
+
+2. **Finish Mochi → Miso rename in docs and voice copy.** README body, in-app menus still mix names; grep `Mochi` and align spoken greetings with **Miso** without another decline pass.
+
+3. **Jarvis-level local conversation.** Route genuine open questions through a small on-device LLM (MiniLM expand or a dedicated chat head) with memory across turns, instead of `unknown` or chit-chat declines.
+
+4. **Multi-step PC tasks with confirm.** Chains like open repo → run script → read output, stopping for yes before destructive steps.
+
+5. **Session memory across restarts.** Persist last repo, open confirmations, and short conversational context in `userData` with explicit sleep/reset boundaries.
+
 - ~~**Page-reader phrases.**~~ “Keep going” and “go on” continue page reading like “read more”, with the same window guardrails (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 - ~~**Open screen questions without OpenAI.**~~ “What does this button do?”, “what will this button do?”, and similar link/control phrasing in natural mode now list visible controls through the page reader (`controls` UIA pass), same as “what can I click here?”. Free-form semantics still need OpenAI or README explain-back; `unclear` transcripts still skip the page-reader path.
 

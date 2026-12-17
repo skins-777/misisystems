@@ -62,8 +62,8 @@ class Ask {
     }
     static int Wake(bool test,bool local,string[] args) {
         using(var engine=new SpeechRecognitionEngine(new System.Globalization.CultureInfo("en-US"))) {
-            var phrases=new Choices("hey mochi","hey mow chee");
-            if(local) foreach(string key in Commands.Map.Keys) if(key!="hey mochi" && key!="hey mow chee") phrases.Add(key);
+            var phrases=new Choices("hey mochi","hey mow chee","hey miso","hey mee so");
+            if(local) foreach(string key in Commands.Map.Keys) if(key!="hey mochi" && key!="hey mow chee" && key!="hey miso" && key!="hey mee so") phrases.Add(key);
             var grammar=new GrammarBuilder(phrases);
             grammar.Culture=engine.RecognizerInfo.Culture;
             engine.LoadGrammar(new Grammar(grammar));

@@ -14,11 +14,11 @@ async function update(command) {
   if(result.error) { wake.value=mode; status.textContent=result.error; return; }
   wake.querySelector('[value="on"]').disabled=!result.configured;
   wake.value=mode=result.mode;
-  const commands='Say “Hey Mochi”, pause, then try “come here”, “move out of the way”, “look at this”, “what are you doing”, “dance”, “spin”, “jump”, “hello”, “thank you” or “go to sleep”. Audio stays on this device.';
+  const commands='Say “Hey Miso”, pause, then try “come here”, “move out of the way”, “look at this”, “what are you doing”, “dance”, “spin”, “jump”, “hello”, “thank you” or “go to sleep”. “Hey Mochi” still wakes during the transition. Audio stays on this device.';
   document.querySelector('#hint').textContent={
-    off:'Choose React only to try Mochi without an API key.',
+    off:'Choose React only to try Miso without an API key.',
     local:commands,vosk:commands,
-    natural:'Say “Mochi”, wait for Listening, then try “open a new tab” in Chrome or “skip to two minutes” on YouTube. Live words appear on screen. Speech stays local. Nearby voices can trigger actions.',
+    natural:'Say “Miso” or “Hey Miso”, wait for Listening, then try “open a new tab” in Chrome or “skip to two minutes” on YouTube. “Mochi” still wakes during the transition. Live words appear on screen. Speech stays local. Nearby voices can trigger actions.',
     on:'Wait for Listening, then ask. A pause sends the question. Background speech can trigger this too. Press Esc to cancel.'
   }[mode];
   remove.hidden=!result.configured;

@@ -4,11 +4,11 @@ const label=document.querySelector('button span');
 function status(text) {
   label.textContent=text;
   label.title=text;
-  label.classList.toggle('active',text!=='Mochi');
-  if(text==='Mochi') {
+  label.classList.toggle('active',text!=='Miso');
+  if(text==='Miso') {
     const dots=document.createElement('b');
     dots.textContent=standby?'◉':'•••';
-    label.title=standby?'Listening locally for “Hey Mochi”':'';
+    label.title=standby?'Listening locally for “Hey Miso”':'';
     label.append(dots);
   }
 }
@@ -72,10 +72,10 @@ export function voice(mochi) {
     }
     if(command==='standby'||command==='offline'){
       standby=command==='standby';
-      if(!current && label.textContent.startsWith('Mochi')) status('Mochi');
+      if(!current && label.textContent.startsWith('Miso')) status('Miso');
       return;
     }
-    if(command==='idle') { stop(); mochi.listen(0); status('Mochi'); return; }
+    if(command==='idle') { stop(); mochi.listen(0); status('Miso'); return; }
     if(command==='wake') { status('Listening'); mochi.hop(); return; }
     if(command==='level') { mochi.listen(id); return; }
     if(command==='spin') { status('Spin!'); mochi.spin(); return; }

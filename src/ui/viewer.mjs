@@ -81,7 +81,7 @@ function showFile(file) {
 function toggle(value) {
   enabled = value;
   $('toggle').setAttribute('aria-pressed', String(enabled));
-  $('toggle').querySelector('span').textContent = enabled ? 'Hide Mochi' : 'Show Mochi';
+  $('toggle').querySelector('span').textContent = enabled ? 'Hide Miso' : 'Show Miso';
   locate();
 }
 

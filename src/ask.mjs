@@ -117,7 +117,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       worker=null;
       pause();
       mode='off';
-      dialog.showMessageBox({message:'Local language model unavailable',detail:'Check the MiniLM installation or select React only in Ask Mochi settings.'});
+      dialog.showMessageBox({message:'Local language model unavailable',detail:'Check the MiniLM installation or select React only in Ask Miso settings.'});
     });
   }
   function extend(){
@@ -355,8 +355,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       if(event==='failed'){
         pause();
         mode='off';
-        return dialog.showMessageBox({message:'Hey Mochi is unavailable',detail:vosk?
-          'Check your default microphone and Vosk installation. You can switch to Windows in Ask Mochi settings.':
+        return dialog.showMessageBox({message:'Hey Miso is unavailable',detail:vosk?
+          'Check your default microphone and Vosk installation. You can switch to Windows in Ask Miso settings.':
           'Check your default microphone and Windows English (US) speech recognition. You can still use Ctrl + Shift + Space.'});
       }
       if(mode==='local'||vosk) return react(event,pcm);
@@ -398,7 +398,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     finish(false);
     const area=screen.getDisplayMatching(dock.getBounds()).workArea;
     const width=Math.min(area.width,480), height=Math.min(area.height,700);
-    const win=settings=createWindow({title:'Ask Mochi',width,height,resizable:false,minimizable:false,
+    const win=settings=createWindow({title:'Ask Miso',width,height,resizable:false,minimizable:false,
       x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),
       backgroundColor:'#101524',autoHideMenuBar:true,alwaysOnTop:true});
     win.once('closed',()=>{
@@ -419,7 +419,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     } catch {
       if(!win.isDestroyed()){
         win.destroy();
-        dialog.showErrorBox('Ask Mochi','Settings could not load. Please restart Miso.');
+        dialog.showErrorBox('Ask Miso','Settings could not load. Please restart Miso.');
       }
     }
   }
@@ -464,7 +464,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     const target=point??origin;
     const area=screen.getDisplayNearestPoint(target).workArea;
     dock.hide();
-    pointAt({file:point?'On screen':'Ask Mochi',line:null,explanation},
+    pointAt({file:point?'On screen':'Ask Miso',line:null,explanation},
       target.x,target.y,area,{origin,arrow:!!point});
     job.timer=setTimeout(finish,18000);
     resume();
@@ -516,7 +516,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       dock.showInactive();
       error='Couldn’t reach OpenAI. Check your connection and try again.';
       const key=test ? 'mock' : await native('read',[],signal);
-      if(!key) { configured=false; throw new AskError('Open Ask Mochi settings and add your API key.'); }
+      if(!key) { configured=false; throw new AskError('Open Ask Miso settings and add your API key.'); }
       const answer=await explain({key,audio:bytes,frame,cursor:screen.dipToScreenPoint(cursor),signal},test?.send);
       error='The window changed. Ask again with the same window in front.';
       if(!test?.snapshot) await native('check',[id],signal);
@@ -543,7 +543,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   } catch { configured=false; }
   if(!globalShortcut.register('Control+Shift+Space',()=>begin())) {
     if(test) throw new Error('shortcut conflict');
-    dialog.showErrorBox('Ask Mochi','Ctrl + Shift + Space is in use. Free the shortcut and restart Miso.');
+    dialog.showErrorBox('Ask Miso','Ctrl + Shift + Space is in use. Free the shortcut and restart Miso.');
   }
   return {setup,begin,finish,busy:()=>!!active,recall:()=>{stopFlight?.();pointer.reset();}};
 }

@@ -126,8 +126,8 @@ export function fixture(){
       this.snapshot=()=>assert.fail('local reactions cannot capture a screen');
       wake('ready');
       wake('spin');
-      assert.equal(await label(),'Mochi◉');
-      for(const [word,expected] of [['wake','Listening'],['level 22','Listening'],['spin','Spin!'],['jump','Jump!'],['sleep','Mochi◉']]){
+      assert.equal(await label(),'Miso◉');
+      for(const [word,expected] of [['wake','Listening'],['level 22','Listening'],['spin','Spin!'],['jump','Jump!'],['sleep','Miso◉']]){
         wake(word);
         assert.equal(await label(),expected);
       }
@@ -269,7 +269,7 @@ export function fixture(){
       let reopened;
       for(let i=0;i<60;i++){
         await delay(80);
-        reopened=BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Ask Mochi');
+        reopened=BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Ask Miso');
         if(reopened?.isVisible() && !reopened.webContents.isLoadingMainFrame() && await label()==='Mic paused') break;
       }
       assert(reopened?.isVisible(),'clicking the label must show settings');

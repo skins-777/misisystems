@@ -8,7 +8,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   let drag, folder, progress, busy = false;
   const message = detail => {
     if (process.argv.includes('--check-dock')) throw new Error(detail);
-    return dialog.showMessageBox(dock, {message:'Mochi', detail, buttons:['OK']});
+    return dialog.showMessageBox(dock, {message:'Miso', detail, buttons:['OK']});
   };
 
   async function explainChange() {
@@ -20,7 +20,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       const file = await activeFile(data.files);
       if (!file) return folder
         ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
-        : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.';
+        : 'Open the sample checkout.ts in your editor or click Miso and choose a Git repository.';
       const step = nextDiffStep(data.steps, progress, file.path);
       if (!step) return 'No additions in that file yet.';
       progress = step;
@@ -43,7 +43,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
       if (viewer.isVisible() || !dock.isVisible()) return;
       if (!file) return message(folder
         ? 'Open a changed file with a unique filename in your editor. Keep its name in the window title.'
-        : 'Open the sample checkout.ts in your editor or click Mochi and choose a Git repository.');
+        : 'Open the sample checkout.ts in your editor or click Miso and choose a Git repository.');
       const steps = data.steps.filter(s => s.file === file.path);
       const last = steps.findIndex(s => s.file === progress?.file && s.line === progress.line &&
         s.explanation === progress.explanation);
@@ -60,7 +60,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   function show() {
     dock.showInactive();
     if (!globalShortcut.isRegistered(shortcut) && !globalShortcut.register(shortcut, () => invoke())) {
-      message('Ctrl + Alt + M is already in use. The sample viewer is available from Mochi’s menu.');
+      message('Ctrl + Alt + M is already in use. The sample viewer is available from Miso’s menu.');
     }
   }
   function openViewer() {
@@ -85,7 +85,7 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   }
   function menu() {
     Menu.buildFromTemplate([
-      { label:'Ask Mochi settings…', click:settings },
+      { label:'Ask Miso settings…', click:settings },
       { label:'Hold Ctrl + Shift + Space to ask', enabled:false },
       { type:'separator' },
       { label: folder || 'Sample · checkout.ts', enabled:false },
