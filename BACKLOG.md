@@ -46,6 +46,8 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 ## Next
 
+- ~~**Changed-files overview by voice.**~~ “What files changed?”, “summarize my changes”, and similar phrases speak a local repo-wide list (paths and change counts) from the same Git diff as the walkthrough, without stepping line by line (`src/code-question.mjs`, `src/desktop.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
+
 - ~~**Page-reader phrases.**~~ “Keep going” and “go on” continue page reading like “read more”, with the same window guardrails (`src/page-reader.mjs`, `test/local-voice.test.mjs`).
 - ~~**Open screen questions without OpenAI.**~~ “What does this button do?”, “what will this button do?”, and similar link/control phrasing in natural mode now list visible controls through the page reader (`controls` UIA pass), same as “what can I click here?”. Free-form semantics still need OpenAI or README explain-back; `unclear` transcripts still skip the page-reader path.
 
