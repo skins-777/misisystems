@@ -29,6 +29,9 @@ const codeChangeSummary =
 const codeDiffViewerOpen =
   /^(?:(?:open|show|bring up|launch) (?:the )?diff viewer|show me (?:the )?diff viewer)$/;
 
+const chooseGitRepository =
+  /^(?:(?:choose|pick|select|switch) (?:a |the |another |trusted )?(?:git )?repo(?:sitory)?(?: folder)?|open (?:the )?(?:git )?repo(?:sitory)? (?:picker|chooser|dialog))$/;
+
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;
 
@@ -88,6 +91,11 @@ export function codeChangeSummaryRequest(raw) {
 export function codeDiffViewerRequest(raw) {
   if (typeof raw !== 'string') return false;
   return codeDiffViewerOpen.test(normalize(raw));
+}
+
+export function chooseGitRepositoryRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return chooseGitRepository.test(normalize(raw));
 }
 
 export function formatChangeSummary(files, steps) {

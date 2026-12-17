@@ -168,15 +168,41 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     viewer.show();
     viewer.focus();
   }
+  async function adoptRepository(selected) {
+    const data = await readRepository(selected);
+    folder = selected;
+    progress = null;
+    await persistSession();
+    return data;
+  }
+
+  async function chooseGitRepository() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const result = await dialog.showOpenDialog(dock, {
+        properties: ['openDirectory'],
+        title: 'Choose a trusted Git repository',
+      });
+      if (result.canceled) return 'Cancelled.';
+      try {
+        const data = await adoptRepository(result.filePaths[0]);
+        return data.files.length
+          ? `Watching ${data.name}. Open a changed file, then ask me to explain the code.`
+          : `Watching ${data.name} on demand. Save a tracked change first.`;
+      } catch {
+        return 'Choose a trusted Git folder with a readable diff.';
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
   async function choose() {
     const result = await dialog.showOpenDialog(dock, { properties:['openDirectory'], title:'Choose a trusted Git repository' });
     if (result.canceled) return;
     try {
-      const selected = result.filePaths[0];
-      const data = await readRepository(selected);
-      folder = selected;
-      progress = null;
-      await persistSession();
+      const data = await adoptRepository(result.filePaths[0]);
       await message(data.files.length
         ? 'Open a changed file in ' + data.name + '. Hover over the line numbers and press Ctrl + Alt + M. Windows reads a narrow strip locally each time. Press again to dismiss, then repeat for the next change.'
         : 'Watching ' + data.name + ' on demand. Save a tracked change, then press Ctrl + Alt + M over your editor’s line numbers.');
@@ -258,7 +284,8 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return {
-    show, invoke, openViewer, explainChange, summarizeChanges, openChangedFile, runTests, runPackageScript,
+    show, invoke, openViewer, explainChange, summarizeChanges, openChangedFile, chooseGitRepository,
+    runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,
   };

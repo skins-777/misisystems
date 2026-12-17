@@ -4,6 +4,7 @@ import { readSample } from '../src/diff.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, formatChangeSummary,
+  chooseGitRepositoryRequest,
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
   nextDiffStep, openChangedFileHint, prevDiffStep, repeatDiffStep, activeChangedFile,
 } from '../src/code-question.mjs';
@@ -63,6 +64,32 @@ test('spoken file hints resolve against the current diff file list', () => {
   assert.equal(matchChangedFile('lib/helpers.mjs', files), 'lib/helpers.mjs');
   assert.equal(matchChangedFile('missing.ts', files), null);
   assert.equal(matchChangedFile('helpers', [{ path: 'a/helpers.ts' }, { path: 'b/helpers.ts' }]), null);
+});
+
+test('spoken choose-repo phrases are recognized without matching open-file hints', () => {
+  for (const phrase of [
+    'choose git repository',
+    'choose a git repository',
+    'choose git repo',
+    'pick a git repo',
+    'select trusted git repository',
+    'switch git repository',
+    'open git repository picker',
+    'Mochi please choose a git repo',
+  ]) {
+    assert.equal(chooseGitRepositoryRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'open checkout.ts',
+    'choose chrome',
+    'open the repository',
+    'what files changed',
+    'run the tests',
+    'choose a file',
+  ]) {
+    assert.equal(chooseGitRepositoryRequest(phrase), false, phrase);
+  }
+  assert.equal(openChangedFileHint('choose git repository'), null);
 });
 
 test('spoken requests open the diff viewer without stepping the walkthrough', () => {
