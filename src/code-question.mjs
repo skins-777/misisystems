@@ -41,6 +41,15 @@ const namedChangeSummary =
 const namedChangeExplainAlt =
   /^explain (.+) changes?$/;
 
+const openChangedFilePhrase =
+  /^(?:open|switch to) (?:the )?(?:file )?(.+)$/;
+
+const blockedOpenHints = new Set([
+  'chrome', 'google chrome', 'the chrome', 'youtube', 'google', 'diff viewer', 'the diff viewer',
+  'diff', 'the diff', 'patch', 'the patch',
+  'repository', 'the repository', 'git repository', 'sample', 'the sample', 'app', 'the app',
+]);
+
 const declined =
   /^(?:what (?:time is it|is the time|is the weather(?: like)?)|whats the (?:time|weather)|how(?:'?s| is) the weather(?: like)?|tell me (?:about the weather|a joke)|what is the volume|how loud is it|what is .+ (?:plus|minus|times|divided by) .+|where(?:'?s| is) (?:my |the )?(?:mouse|cursor|pointer)|turn (?:the )?volume (?:up|down)|turn (?:up|down) (?:the )?volume|(?:increase|decrease|lower) (?:the )?volume|bring (?:the )?volume (?:up|down)|raise (?:the )?volume(?: a little)?|move (?:this|that|the) file|the page is spinning|the window moved|the cursor is jumping|i(?:'?m| am) working on a project|i need to get some sleep|i(?:'?m| am) going to bed|i like dancing|i love to dance)$/;
 
@@ -128,6 +137,20 @@ function parseNamedFileHint(hint) {
   if (trimmed === 'this file' || trimmed === 'this' || trimmed === 'the file') return activeChangedFile;
   if (blockedFileHints.has(trimmed)) return null;
   return hint.trim();
+}
+
+export function openChangedFileHint(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = normalizeNamedFile(raw);
+  if (codeDiffViewerOpen.test(text)) return null;
+  const match = text.match(openChangedFilePhrase);
+  if (!match) return null;
+  const trimmed = match[1].trim().toLowerCase();
+  if (blockedOpenHints.has(trimmed) || blockedFileHints.has(trimmed)) return null;
+  if (/\b(?:chrome|youtube|google)\b/.test(trimmed)) return null;
+  const parsed = parseNamedFileHint(match[1]);
+  if (parsed) return parsed;
+  return match[1].trim();
 }
 
 export function matchChangedFile(hint, files) {

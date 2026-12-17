@@ -5,7 +5,7 @@ import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, formatChangeSummary,
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
-  nextDiffStep, prevDiffStep, repeatDiffStep,
+  nextDiffStep, openChangedFileHint, prevDiffStep, repeatDiffStep, activeChangedFile,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -285,6 +285,32 @@ test('repeatDiffStep keeps progress on the current stop', async () => {
   assert.equal(again?.line, progress.line);
   assert.equal(again?.explanation, progress.explanation);
   assert.equal(repeatDiffStep(steps, null, file), null);
+});
+
+test('open changed file phrases extract a hint without matching sites or the diff viewer', () => {
+  for (const [phrase, hint] of [
+    ['open checkout.ts', 'checkout.ts'],
+    ['open the file checkout.ts', 'checkout.ts'],
+    ['open src/checkout.ts', 'src/checkout.ts'],
+    ['switch to util.mjs', 'util.mjs'],
+    ['Mochi please open checkout.ts', 'checkout.ts'],
+    ['open this file', activeChangedFile],
+  ]) {
+    assert.equal(openChangedFileHint(phrase), hint, phrase);
+  }
+  for (const phrase of [
+    'open diff viewer',
+    'open the diff viewer',
+    'open youtube',
+    'open chrome',
+    'open google',
+    'open the repository',
+    'open this repo',
+    'explain checkout.ts',
+    'open diff',
+  ]) {
+    assert.equal(openChangedFileHint(phrase), null, phrase);
+  }
 });
 
 test('diff voice answers cycle through the current file’s stops', async () => {
