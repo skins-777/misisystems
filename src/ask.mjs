@@ -23,7 +23,7 @@ import { AskError, explain } from './vision.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
-  namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint,
+  namedChangeFileHint, namedChangeSummaryRequest, openChangedFileHint, chooseGitRepositoryRequest,
 } from './code-question.mjs';
 
 function wakeMode(value,configured) {
@@ -33,7 +33,7 @@ function wakeMode(value,configured) {
   return value==='local' || value==='on' ? 'local' : 'off';
 }
 
-export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,runRepoTests,runRepoPackageScript,repoName,test}) {
+export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainChange,summarizeChanges,openDiffViewer,openChangedFile,chooseGitRepository,runRepoTests,runRepoPackageScript,repoName,test}) {
   let active, settings, configured=false, ready=false, serial=0;
   const send = (command,id) => dock.webContents.send('voice',{command,id});
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
@@ -252,6 +252,14 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
           return send('feedback','Opening diff viewer.');
         }
         return send('feedback','Diff viewer is not available here.');
+      }
+      if(chooseGitRepositoryRequest(text)){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        repoTasks.reset();
+        const reply=chooseGitRepository ? await chooseGitRepository() : null;
+        return send('feedback',reply || 'Repository picker is not available here.');
       }
       const openFileHint=openChangedFileHint(text);
       if(openFileHint!==null){
