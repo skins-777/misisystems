@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
-import { codeExplainRequest, declinedOpenQuestion } from './code-question.mjs';
+import { codeExplainRequest, declinedOpenQuestion, idleDismissReply } from './code-question.mjs';
 
 function wakeMode(value,configured) {
   if(value==='natural'||value==='youtube') return 'natural';
@@ -282,6 +282,13 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
           return pointer.previewVideo(reply.request.title,hwnd);
         }
         if(reply?.request) return execute(reply.request,hwnd,reply.remember);
+      }
+      const dismiss=idleDismissReply(text);
+      if(dismiss){
+        pointer.reset();
+        browser.reset();
+        dialogue.reset();
+        return send('feedback',dismiss);
       }
       const browserCommand=browserRequest(text);
       const candidate=browserCommand||/\b(account|profile|avatar|circle|dot|plus|timestamp|seconds?|minutes?|tab)\b/.test(text)?null:videoCandidate(text,controls.exists());
