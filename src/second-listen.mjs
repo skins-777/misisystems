@@ -44,7 +44,7 @@ export function needsReview(text){
 // interpret it as confirmation, dictation, a search or an instruction chain.
 export function reviewedCommand(first,second){
   if(veto.test(first)||veto.test(second)||!second || /[\r\n|]/.test(second) || second.length>200) return null;
-  let text=requestBody(second.replace(/^hey (?:machi|mochee|mochi|mo chee|miso|mee so)[, ]+/i,''))
+  let text=requestBody(second.replace(/^hey (?:machi|mochee|mochi|mo chee)[, ]+/i,''))
     .replace(/, please$/,' please')
     .replace(/^(open (?:a |another |the )?(?:new )?tab for )you (?:two|too|to)(?: please)?$/,'$1youtube');
   // Whisper sometimes prints "305" for a spoken "three oh five".

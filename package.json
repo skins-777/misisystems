@@ -3,7 +3,7 @@
   "productName": "Miso Systems",
   "version": "0.1.0",
   "private": true,
-  "description": "Miso's click-through walkthrough of a local Git change.",
+  "description": "Mochi's click-through walkthrough of a local Git change.",
   "type": "module",
   "main": "src/main.mjs",
   "scripts": {

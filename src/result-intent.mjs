@@ -14,7 +14,7 @@ export function videoTitleRequest(input,context=false){
   if(typeof input!=='string'||input.length>240||/[\r\n\0|]/.test(input)) return null;
   const text=input.toLowerCase().replace(/’/g,"'").replace(/[“”"?!,]/g,'').trim().replace(/\s+/g,' ')
     .replace(/\byou tube\b/g,'youtube')
-    .replace(/^(?:(?:hey )?(?:miso|mee so|mochi|mo chi|mow chee)|hey|okay|please|just|can you|could you|will you|would you|would you mind|go ahead and|i want you to|i'd like you to) /,'')
+    .replace(/^(?:(?:hey )?(?:mochi|mo chi|mow chee)|hey|okay|please|just|can you|could you|will you|would you|would you mind|go ahead and|i want you to|i'd like you to) /,'')
     .replace(/^(?:please |just |(?:can|could|would|will) you |go ahead and )*/,'');
   const command=/^(?:click|open|play|select|pick|choose|watch|tap|start|put on|pull up|let'?s watch|i want to watch)(?: on| up)? (.+)$/.exec(text);
   if(!command || /\b(?:and then|then click|then open|instead of)\b/.test(text)) return null;
@@ -40,7 +40,7 @@ export function videoTitleRequest(input,context=false){
 export function videoCandidate(input,context=false){
   if(videoTitleRequest(input,context)) return null;
   const text=input.toLowerCase().replace(/’/g,"'").replace(/[?!.,]/g,'').trim().replace(/\s+/g,' ')
-    .replace(/^(?:hey )?(?:miso|mee so|mochi|mo chi|mow chee|margie|marty|march he|much he|marching) /,'')
+    .replace(/^(?:hey )?(?:mochi|mo chi|mow chee|margie|marty|march he|much he|marching) /,'')
     .replace(/\byou tube\b/g,'youtube').replace(/\b(top|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) one\b/g,'$1 item')
     .replace(/\b(number|video|result) (to|too)\b$/,'$1 two');
   if(!text || text.length>180 || /\b(?:do not|don'?t|not|never|no|cancel|instead|without|avoid|skip|ignore|stop|unless|or|and|delete|remove|share|subscribe|report|buy|download|type|search|comment|shorts?|ad|sponsored|button|tab|file|folder|email|link)\b/.test(text)) return null;

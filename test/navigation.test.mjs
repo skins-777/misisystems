@@ -5,15 +5,14 @@ import {desktopActions} from '../src/desktop-actions.mjs';
 import {requestBody,siteRequest,siteSuggestion} from '../src/navigation.mjs';
 import {browserDialogue} from '../src/browser-dialogue.mjs';
 
-test('miso wake prefixes strip like legacy mochi names',()=>{
-  assert.equal(requestBody('hey miso open chrome'),'open chrome');
-  assert.equal(requestBody('mee so scroll down'),'scroll down');
+test('miso is not the assistant wake prefix',()=>{
+  assert.equal(requestBody('hey miso open chrome'),'miso open chrome');
+  assert.equal(requestBody('mee so scroll down'),'mee so scroll down');
 });
 
 test('a site and a tab stay together through voice recognition errors',()=>{
   for(const phrase of ['can we opened a you tube tab','open a YouTube tab',
     'hey Mochi, could you please open up a new tab for YouTube?',
-    'hey Miso, could you please open up a new tab for YouTube?',
     'can we open you tube in its own tab','open another tab and go to youtube',
     'please load youtube dot com in a separate chrome tab']){
     assert.deepEqual(desktopRequest(phrase,true),{kind:'open',newTab:true},phrase);
