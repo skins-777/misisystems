@@ -63,6 +63,10 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 - ~~**Chit-chat decline gaps after apostrophe normalize.**~~ Stripped contractions (`what's the weather`, `what's the time`), `decrease`/`bring` volume phrasing, and bare `increase volume` now decline like the phrases shipped in #28–#30 (`src/code-question.mjs`, `test/code-question.test.mjs`).
 - ~~**Conversational filler declines.**~~ Spinning-page complaints, window or cursor commentary, bedtime chatter, and “I like dancing” style filler now get the spoken decline before MiniLM (`src/code-question.mjs`, `test/code-question.test.mjs`). Idle “never mind”, “nevermind”, and “forget it” say “Okay.” after pointer, browser, and video-dialogue confirmations (`src/ask.mjs`). “Stay where you are” and similar empathy cases stay on MiniLM until a gesture is chosen.
 
+## Next
+
+- ~~**Voice continues the Git diff walkthrough.**~~ Phrases like “next change”, “what else changed”, and “continue explaining” call the same local `explainChange()` step as “explain this code”, matching repeated Ctrl+Alt+M (`src/code-question.mjs`, `src/ask.mjs`, `test/code-question.test.mjs`).
+
 ## Checked, 2026-12-16
 
 OpenDive is https://github.com/sahilmahendrakar/opendive (MIT). The announcement is https://x.com/sahilmdkr/status/2132995615969951816. Earlybird weights are public at https://huggingface.co/sahilmahendrakar/Earlybird-29M (MIT, fine-tuned from Moonshine Tiny, also MIT). Kinglet's weights are not public. `fastcu/live/weights.py` fetches them from the private repo `sahilmahendrakar/fastcu-weights`, and the README says they ship with a later write-up.

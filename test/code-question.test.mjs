@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSample } from '../src/diff.mjs';
-import { codeExplainRequest, declinedOpenQuestion, idleDismissReply, nextDiffStep } from '../src/code-question.mjs';
+import { codeExplainRequest, codeExplainContinueRequest, declinedOpenQuestion, idleDismissReply, nextDiffStep } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
   for (const phrase of [
@@ -22,6 +22,31 @@ test('spoken code questions are recognized after wake-word and politeness stripp
     'what are you doing'
   ]) {
     assert.equal(codeExplainRequest(phrase), false, phrase);
+  }
+});
+
+test('spoken diff walkthrough continues after the first explanation', () => {
+  for (const phrase of [
+    'next change',
+    'what is the next change',
+    "what's the next change",
+    'explain the next change',
+    'what else changed',
+    'another change',
+    'continue explaining',
+    'keep explaining',
+    'Mochi please explain the next part',
+  ]) {
+    assert.equal(codeExplainContinueRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'explain this code',
+    'next part',
+    'read more',
+    'next tab',
+    'explain the next video',
+  ]) {
+    assert.equal(codeExplainContinueRequest(phrase), false, phrase);
   }
 });
 
