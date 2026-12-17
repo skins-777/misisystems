@@ -26,6 +26,9 @@ const codeExplainRestart =
 const codeChangeSummary =
   /^(?:what files (?:changed|have changed|did i change)|which files (?:changed|did i change|have changed)|list (?:the )?changed files|how many (?:files )?(?:changed|have changed)|how many changes(?: are there| did i make)?|summarize (?:my |the )?changes)$/;
 
+const codeDiffViewerOpen =
+  /^(?:(?:open|show|bring up|launch) (?:the )?diff viewer|show me (?:the )?diff viewer)$/;
+
 const codeExplainRepeat =
   /^(?:say (?:that|it) again|repeat what you said|repeat the explanation|what did you (?:just )?say)$/;
 
@@ -71,6 +74,11 @@ export function codeExplainRestartRequest(raw) {
 export function codeChangeSummaryRequest(raw) {
   if (typeof raw !== 'string') return false;
   return codeChangeSummary.test(normalize(raw));
+}
+
+export function codeDiffViewerRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return codeDiffViewerOpen.test(normalize(raw));
 }
 
 export function formatChangeSummary(files, steps) {

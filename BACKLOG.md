@@ -30,7 +30,7 @@ One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng ti
 
 7. **Session memory across restarts.** Persist open confirmations and short conversational context in `userData` with explicit sleep/reset boundaries. ~~Trusted Git repo choice and diff walkthrough position survive app restarts (`src/desktop-session.mjs`, `src/desktop.mjs`, `test/desktop-session.test.mjs`).~~
 
-8. **Open diff viewer by voice.** Local phrase to launch the existing viewer window for visual diff navigation without the dock menu.
+8. ~~**Open diff viewer by voice.**~~ “Open diff viewer”, “show the diff viewer”, and similar phrases launch the existing viewer window for visual diff navigation without the dock menu (`src/code-question.mjs`, `src/ask.mjs`, `src/main.mjs`, `test/code-question.test.mjs`).
 
 ## Next
 
