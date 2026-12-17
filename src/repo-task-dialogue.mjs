@@ -1,5 +1,6 @@
 import {
-  runTestsRequest, runPackageScriptRequest, testOutputRequest, testOutputMoreRequest, speakTestOutputPage,
+  runTestsRequest, runPackageScriptRequest, commandOutputTarget, commandOutputMoreTarget,
+  commandOutputRunPrompt, speakTestOutputPage,
 } from './repo-tasks.mjs';
 
 const confirmYes = /^(?:yes|yeah|yep|yes please|go ahead|confirm)$/;
@@ -8,20 +9,28 @@ const confirmNo = /^(?:no|cancel|stop|forget it|never mind|nevermind)$/;
 export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) {
   let pending;
   let lastRun = null;
+  let lastRunKind = null;
   let testReadOffset = 0;
 
   function reset() {
     pending = null;
     lastRun = null;
+    lastRunKind = null;
     testReadOffset = 0;
   }
 
-  function speakTestOutput(fromOffset) {
-    if (!lastRun || typeof lastRun === 'string') {
-      say('No test output yet. Say run the tests first.');
+  function missingOutputMessage(kind) {
+    const prompt = commandOutputRunPrompt[kind] ?? 'run the command';
+    const label = kind === 'test' ? 'test' : kind;
+    return `No ${label} output yet. Say ${prompt} first.`;
+  }
+
+  function speakStoredOutput(kind, fromOffset) {
+    if (!lastRun || typeof lastRun === 'string' || lastRunKind !== kind) {
+      say(missingOutputMessage(kind));
       return true;
     }
-    const page = speakTestOutputPage(lastRun, fromOffset);
+    const page = speakTestOutputPage(lastRun, fromOffset, kind);
     testReadOffset = page.nextOffset;
     say(page.speech);
     return true;
@@ -48,16 +57,14 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
   }
 
   function respond(text) {
-    if (testOutputMoreRequest(text)) {
-      if (!lastRun || typeof lastRun === 'string') {
-        say('No test output yet. Say run the tests first.');
-        return true;
-      }
-      return speakTestOutput(testReadOffset);
+    const moreKind = commandOutputMoreTarget(text);
+    if (moreKind) {
+      return speakStoredOutput(moreKind, testReadOffset);
     }
-    if (testOutputRequest(text)) {
+    const readKind = commandOutputTarget(text);
+    if (readKind) {
       testReadOffset = 0;
-      return speakTestOutput(0);
+      return speakStoredOutput(readKind, 0);
     }
     if (pending && confirmNo.test(text)) {
       pending = null;
@@ -81,25 +88,27 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
       if (job.kind === 'runTests') {
         say('Running tests…');
         const result = await runTests();
-        finishRun(result);
+        finishRun(result, 'test');
         return;
       }
       if (job.kind === 'runPackageScript' && runPackageScript) {
         say(`Running ${job.script}…`);
         const result = await runPackageScript(job.script);
-        finishRun(result);
+        finishRun(result, job.script);
       }
     })();
     return true;
   }
 
-  function finishRun(result) {
+  function finishRun(result, kind) {
     if (typeof result === 'string') {
       lastRun = null;
+      lastRunKind = null;
       say(result);
       return;
     }
     lastRun = result;
+    lastRunKind = kind;
     testReadOffset = 0;
     say(result.summary);
   }

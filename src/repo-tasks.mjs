@@ -31,6 +31,28 @@ const testOutputPhrase =
 const testOutputMorePhrase =
   /^(?:read more test output|read the rest of the test output|continue test output|more test output|next part of the test log)$/;
 
+const packageScriptOutputPhrases = {
+  build: /^(?:read(?: the)? build output|what did the build say|what were the build results|summarize(?: the)? build results?)$/,
+  lint: /^(?:read(?: the)? lint output|what did the (?:lint|linter) say|what were the lint results|summarize(?: the)? lint results?)$/,
+  check: /^(?:read(?: the)? check output|what did the check say|what were the check results|summarize(?: the)? check results?)$/,
+  typecheck: /^(?:read(?: the)? typecheck output|what did typecheck say|what were the typecheck results|summarize(?: the)? typecheck results?)$/,
+};
+
+const packageScriptOutputMorePhrases = {
+  build: /^(?:read more build output|read the rest of the build output|continue build output|more build output|next part of the build log)$/,
+  lint: /^(?:read more lint output|read the rest of the lint output|continue lint output|more lint output|next part of the lint log)$/,
+  check: /^(?:read more check output|read the rest of the check output|continue check output|more check output|next part of the check log)$/,
+  typecheck: /^(?:read more typecheck output|read the rest of the typecheck output|continue typecheck output|more typecheck output|next part of the typecheck log)$/,
+};
+
+export const commandOutputRunPrompt = {
+  test: 'run the tests',
+  build: 'run build',
+  lint: 'run lint',
+  check: 'run check',
+  typecheck: 'run typecheck',
+};
+
 export const testOutputChunkSize = 400;
 
 export function runTestsRequest(raw) {
@@ -62,6 +84,38 @@ export function testOutputMoreRequest(raw) {
   return testOutputMorePhrase.test(text);
 }
 
+function normalizeCommandOutput(raw) {
+  return requestBody(raw).toLowerCase().replace(/[?!.,'"]/g, '').trim();
+}
+
+export function packageScriptOutputRequest(raw, script) {
+  const pattern = packageScriptOutputPhrases[script];
+  if (typeof raw !== 'string' || !pattern) return false;
+  return pattern.test(normalizeCommandOutput(raw));
+}
+
+export function packageScriptOutputMoreRequest(raw, script) {
+  const pattern = packageScriptOutputMorePhrases[script];
+  if (typeof raw !== 'string' || !pattern) return false;
+  return pattern.test(normalizeCommandOutput(raw));
+}
+
+export function commandOutputTarget(raw) {
+  if (testOutputRequest(raw)) return 'test';
+  for (const script of confirmablePackageScripts) {
+    if (packageScriptOutputRequest(raw, script)) return script;
+  }
+  return null;
+}
+
+export function commandOutputMoreTarget(raw) {
+  if (testOutputMoreRequest(raw)) return 'test';
+  for (const script of confirmablePackageScripts) {
+    if (packageScriptOutputMoreRequest(raw, script)) return script;
+  }
+  return null;
+}
+
 export function testLogPlain(stdout, stderr) {
   return `${stdout || ''}\n${stderr || ''}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join(' ');
 }
@@ -80,13 +134,19 @@ function chunkPlainLog(plain, offset) {
   return { speech, nextOffset: next, atEnd: next >= plain.length };
 }
 
-export function speakTestOutputPage(run, offset = 0) {
+function commandOutputLabel(kind) {
+  if (!kind || kind === 'test') return 'Tests';
+  return kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+export function speakTestOutputPage(run, offset = 0, kind = 'test') {
+  const label = commandOutputLabel(kind);
   const plain = testLogPlain(run.stdout, run.stderr);
   if (!plain) {
-    return { speech: run.summary || 'No test output.', nextOffset: 0, atEnd: true };
+    return { speech: run.summary || `No ${label.toLowerCase()} output.`, nextOffset: 0, atEnd: true };
   }
   if (offset === 0 && plain.length <= testOutputChunkSize) {
-    return { speech: spokenTestDetail(run), nextOffset: plain.length, atEnd: true };
+    return { speech: spokenTestDetail(run, label), nextOffset: plain.length, atEnd: true };
   }
   if (offset === 0) {
     const chunk = chunkPlainLog(plain, 0);
