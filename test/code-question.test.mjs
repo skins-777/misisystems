@@ -7,7 +7,7 @@ import {
   chooseGitRepositoryRequest,
   declinedOpenQuestion, idleDismissReply, namedChangeFileHint, namedChangeSummaryRequest, matchChangedFile,
   nextDiffStep, openChangedFileHint, openFirstChangedFileRequest, prevDiffStep, repeatDiffStep,
-  activeChangedFile, firstChangedPath,
+  activeChangedFile, firstChangedPath, beginChangesWalkthroughRequest, beginWalkthroughSpeech,
 } from '../src/code-question.mjs';
 
 test('spoken code questions are recognized after wake-word and politeness stripping', () => {
@@ -119,6 +119,45 @@ test('firstChangedPath picks the first diff file in walkthrough order', () => {
   assert.equal(firstChangedPath(files), 'lib/a.mjs');
   assert.equal(firstChangedPath([]), null);
   assert.equal(firstChangedPath(null), null);
+});
+
+test('one-shot begin-walkthrough phrases open the first change without matching restart or this-code explain', () => {
+  for (const phrase of [
+    'start explaining my changes',
+    'start explaining the changes',
+    'begin my code walkthrough',
+    'walk me through my changes',
+    'explain my changes from the start',
+    'Mochi start explaining my changes',
+  ]) {
+    assert.equal(beginChangesWalkthroughRequest(phrase), true, phrase);
+  }
+  for (const phrase of [
+    'explain this code',
+    'restart walkthrough',
+    'start over',
+    'walk me through this diff',
+    'next change',
+    'open first changed file',
+  ]) {
+    assert.equal(beginChangesWalkthroughRequest(phrase), false, phrase);
+  }
+});
+
+test('begin walkthrough speech prefixes an open confirmation when a file was launched', () => {
+  assert.equal(
+    beginWalkthroughSpeech('checkout.ts', 'Line 5 adds a guard.'),
+    'Opening checkout.ts. Line 5 adds a guard.',
+  );
+  assert.equal(beginWalkthroughSpeech(null, 'Line 5 adds a guard.'), 'Line 5 adds a guard.');
+});
+
+test('sample diff first file has a walkthrough step for one-shot begin', async () => {
+  const { steps, files } = await readSample();
+  const path = firstChangedPath(files);
+  assert.ok(path);
+  const step = nextDiffStep(steps, null, path);
+  assert.ok(step?.explanation);
 });
 
 test('spoken requests open the diff viewer without stepping the walkthrough', () => {

@@ -51,6 +51,9 @@ const openChangedFilePhrase =
 const openFirstChangedFilePhrase =
   /^(?:open (?:the )?first (?:changed )?file|open (?:my )?first change|open (?:the )?first file that changed)$/;
 
+const beginChangesWalkthrough =
+  /^(?:start explaining (?:my |the )?changes|begin (?:my |the )?code walkthrough|walk me through my changes|explain my changes from (?:the )?start)$/;
+
 const blockedOpenHints = new Set([
   'chrome', 'google chrome', 'the chrome', 'youtube', 'google', 'diff viewer', 'the diff viewer',
   'diff', 'the diff', 'patch', 'the patch',
@@ -105,6 +108,17 @@ export function chooseGitRepositoryRequest(raw) {
 export function openFirstChangedFileRequest(raw) {
   if (typeof raw !== 'string') return false;
   return openFirstChangedFilePhrase.test(normalizeNamedFile(raw));
+}
+
+export function beginChangesWalkthroughRequest(raw) {
+  if (typeof raw !== 'string') return false;
+  return beginChangesWalkthrough.test(normalize(raw));
+}
+
+export function beginWalkthroughSpeech(openedBasename, explanation) {
+  if (!explanation) return '';
+  if (openedBasename) return `Opening ${openedBasename}. ${explanation}`;
+  return explanation;
 }
 
 export function firstChangedPath(files) {

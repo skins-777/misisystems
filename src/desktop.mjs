@@ -3,8 +3,8 @@ import { basename, join } from 'node:path';
 import { readRepository, readSample, sampleDir } from './diff.mjs';
 import { activeFile } from './windows.mjs';
 import {
-  activeChangedFile, firstChangedFile, firstChangedPath, formatChangeSummary, matchChangedFile, nextDiffStep,
-  prevDiffStep, repeatDiffStep,
+  activeChangedFile, beginWalkthroughSpeech, firstChangedFile, firstChangedPath, formatChangeSummary,
+  matchChangedFile, nextDiffStep, prevDiffStep, repeatDiffStep,
 } from './code-question.mjs';
 import { loadDesktopSession, pickRestoredProgress, saveDesktopSession } from './desktop-session.mjs';
 import { repoDisplayName, runRepoPackageScript, runRepoTests } from './repo-tasks.mjs';
@@ -266,6 +266,31 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
     return runRepoPackageScript(folder, script);
   }
 
+  async function beginChangesWalkthrough() {
+    if (busy || viewer.isVisible() || asking()) return null;
+    busy = true;
+    try {
+      const data = folder ? await readRepository(folder) : await readSample();
+      if (!data.files.length) return 'No changed lines yet.';
+      const path = firstChangedPath(data.files);
+      if (!path) return 'No changed files yet.';
+      const step = nextDiffStep(data.steps, null, path);
+      if (!step) return 'No additions in that file yet.';
+      progress = step;
+      await persistSession();
+      let openedBasename = null;
+      const root = folder ?? sampleDir;
+      const fullPath = join(root, path);
+      const err = await shell.openPath(fullPath);
+      if (!err) openedBasename = basename(path);
+      return beginWalkthroughSpeech(openedBasename, step.explanation);
+    } catch {
+      return 'Unable to read the change. Check Git, your repository and Windows OCR.';
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openChangedFile(fileHint) {
     if (busy || viewer.isVisible() || asking()) return null;
     if (!folder) return 'Choose a trusted Git repository first.';
@@ -289,7 +314,8 @@ export async function setupDesktop({ dock, viewer, shortcut, begin, cancel, isAr
   await restoreSession();
   await dock.loadFile(join(import.meta.dirname,'ui','desktop.html'));
   return {
-    show, invoke, openViewer, explainChange, summarizeChanges, openChangedFile, chooseGitRepository,
+    show, invoke, openViewer, explainChange, summarizeChanges, beginChangesWalkthrough, openChangedFile,
+    chooseGitRepository,
     runTests, runPackageScript,
     repoName: () => repoDisplayName(folder),
     busy: () => busy,
