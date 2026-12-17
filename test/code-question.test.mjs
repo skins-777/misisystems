@@ -29,7 +29,26 @@ test('unsupported open questions get a clear decline instead of a gesture shrug'
   for (const phrase of ['what time is it', 'what is the weather', 'tell me a joke']) {
     assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
   }
-  assert.equal(declinedOpenQuestion('explain this code'), null);
+  for (const phrase of [
+    'where is my mouse',
+    'where is the cursor',
+    'what is the volume',
+    'how loud is it',
+    'turn up the volume',
+    'turn the volume up',
+    'raise the volume a little',
+    'increase the volume',
+  ]) {
+    assert.equal(declinedOpenQuestion(phrase), 'I can’t answer that yet.', phrase);
+  }
+  for (const phrase of [
+    'explain this code',
+    'come to my cursor',
+    'follow my cursor with your eyes',
+    'scroll down',
+  ]) {
+    assert.equal(declinedOpenQuestion(phrase), null, phrase);
+  }
 });
 
 test('diff voice answers cycle through the current file’s stops', async () => {
