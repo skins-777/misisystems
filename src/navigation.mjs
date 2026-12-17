@@ -1,6 +1,6 @@
 // Only repair the request lead-in. Dictation, searches, titles and names
 // must keep their own wording, including past tense verbs.
-const lead=/^(?:(?:(?:hey )?(?:miso|mee so|mochi|mo chi|mow chee)|hey|okay|ok|um|uh|please|just|would you mind|(?:can|could|would|will|shall) (?:you|we)|i (?:want|need) you to|i(?:'d| would) like (?:you )?to|let'?s|let us|go ahead and),? )+/;
+const lead=/^(?:(?:(?:hey )?(?:mochi|mo chi|mow chee)|hey|okay|ok|um|uh|please|just|would you mind|(?:can|could|would|will|shall) (?:you|we)|i (?:want|need) you to|i(?:'d| would) like (?:you )?to|let'?s|let us|go ahead and),? )+/;
 export function requestBody(raw){
   const text=raw.toLowerCase().replace(/’/g,"'").trim().replace(/[?!.]+$/,'').replace(/\s+/g,' ');
   const command=text.replace(lead,'');

@@ -7,7 +7,6 @@ test('spoken code questions are recognized after wake-word and politeness stripp
   for (const phrase of [
     'explain this code',
     'Mochi please explain this change',
-    'Miso please explain this change',
     'could you explain the code to me',
     'what does this code do',
     'what does this do',

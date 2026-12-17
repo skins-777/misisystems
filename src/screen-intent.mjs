@@ -50,7 +50,7 @@ export function describe(text){
 // A clarification can supply a name and a position in either order. Keep
 // "account" as the requested control type even if the user only says a name.
 const anywhere=new RegExp(spatial.source.slice(0,-1)+'(?= |$)');
-const independent=/^(?:(?:please|can you|could you|would you|will you|hey (?:miso|mochi)) )*(?:open|launch|move|go|switch|search|play|pause|skip|rewind|type|enter|write|scroll|watch|close|show|tell|find|dance|spin|jump|stop|cancel|forget|teach|learn|spell|read|delete|remove|sign out|log out|come|explain|where|what|how|why|when|who|new tab|next tab|previous tab)\b/;
+const independent=/^(?:(?:please|can you|could you|would you|will you|hey mochi) )*(?:open|launch|move|go|switch|search|play|pause|skip|rewind|type|enter|write|scroll|watch|close|show|tell|find|dance|spin|jump|stop|cancel|forget|teach|learn|spell|read|delete|remove|sign out|log out|come|explain|where|what|how|why|when|who|new tab|next tab|previous tab)\b/;
 const nameCue=/\b(?:(?:where|that|which|and) (?:it |it s |it is )?(?:says|reads|shows|has)|it (?:says|reads|shows)|with (?:the )?(?:name|label|text|word)|under (?:the )?name|called|named|labelled|labeled|saying|says|reads|that has|that says|with)\b/;
 export function accountClues(input,{initial=false}={}){
   let s=input.toLowerCase().replace(/[’']/g,'').replace(/[.,?!"-]/g,' ').trim().replace(/\s+/g,' ')

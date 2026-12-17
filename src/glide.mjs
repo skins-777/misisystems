@@ -1,7 +1,7 @@
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function direction(input){
   const s=input.toLowerCase().replace(/[?.,!-]/g,' ').trim().replace(/\s+/g,' ').replace(/^moved to /,'move to ')
-    .replace(/^(?:(?:hey )?(?:miso|mee so|mochi|mo chi)|please|(?:can|could|would|will) you) /,'')
+    .replace(/^(?:(?:hey )?(?:mochi|mo chi)|please|(?:can|could|would|will) you) /,'')
     .replace(/^(?:please |(?:can|could|would|will) you )*/,'')
     .replace(/^(?:(?:move|go|fly|float|head|slide|get|scoot|stay|come|park)(?: yourself)?(?: over)? )?(?:(?:to|in|at) )?(?:the )?/,'')
     .replace(/ (?:of (?:my |the )?screen|please)$/,'').replace(/ (?:corner|side|edge)$/,'')

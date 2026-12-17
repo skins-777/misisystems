@@ -4,7 +4,7 @@ import {desktopRequest} from '../src/voice-actions.mjs';
 import {desktopActions} from '../src/desktop-actions.mjs';
 
 test('explicit desktop requests recognize natural prefixes and guard against unrelated speech',()=>{
-  for(const text of ['mochi can you open my google chrome','miso can you open my google chrome','hey miso open chrome','open chrome','would you open up chrome','open crow'])
+  for(const text of ['mochi can you open my google chrome','open chrome','would you open up chrome','open crow'])
     assert.deepEqual(desktopRequest(text),{kind:'chrome'});
   assert.deepEqual(desktopRequest('could you open YouTube in Chrome'),{kind:'open'});
   assert.deepEqual(desktopRequest('please click on the search button'),{kind:'named',text:'search'});
