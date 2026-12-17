@@ -6,7 +6,7 @@ Ordered by impact. Verify an item before changing code. Do not widen a pull requ
 
 One pull request each. Measure every change on `bench/fastspeech/` (espeak-ng tiers + `routeSpeechResult` routing). Audio and weights stay out of git. Full ASR matrix: `node bench/fastspeech/install-deps.mjs --full`, then `node bench/fastspeech/run.mjs` (not CI).
 
-1. **Sherpa-ONNX Parakeet TDT 0.6B v2 int8 as optional second listen.** Best fast-tier command routing in the 2026-12-16 matrix while staying under ~350 ms median at 1.0× on this CPU; wire through sherpa-onnx C# or a small Python sidecar, pinned in `install-deps.mjs --full`.
+1. ~~**Sherpa-ONNX Parakeet TDT 0.6B v2 int8 install + opt-in second listen hook.**~~ `scripts/install-parakeet.ps1` pins weights under `out/parakeet/`; `MISO_PARAKEET_SECOND=1` routes the natural-mode second pass through `scripts/decode-parakeet-pcm.py` (sherpa-onnx Python). Whisper base stays the default when the flag is unset. **Still open:** C# sherpa in `MisoVoice.exe`, Parakeet-first on fast tiers in `check:speech`, and gate at 1.25×–1.75× when CI can run sherpa.
 2. **Moonshine Tiny (sherpa-onnx ORT) under ~30 MB.** Sub-100 ms median here; weaker than Parakeet at 1.25×–1.75× but smallest strong decoder — compare before shipping both.
 3. **Vosk grammar for natural commands.** Keep the live `MisoVoice.exe` path; grammar + `[unk]` may recover routing without swapping the live decoder.
 4. **whisper.cpp small.en second listen.** Lowest WER among whisper.cpp models in the matrix; ~1.9 s median per utterance on this CPU (borderline for a second pass).

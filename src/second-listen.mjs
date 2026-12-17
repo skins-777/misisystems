@@ -9,8 +9,30 @@ import {webCandidate} from './web-intent.mjs';
 const root=join(import.meta.dirname,'..','out','whisper');
 const exe=join(root,'cpu','Release','whisper-cli.exe');
 const model=join(root,'ggml-base.en.bin');
+const parakeetDir=join(import.meta.dirname,'..','out','parakeet','sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8');
+const parakeetScript=join(import.meta.dirname,'..','scripts','decode-parakeet-pcm.py');
 const run=promisify(execFile);
-export const installed=()=>existsSync(exe)&&existsSync(model)&&process.env.MISO_WHISPER!=='0';
+const parakeetFiles=['encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt'];
+export function parakeetModelPresent(dir=parakeetDir){
+  return parakeetFiles.every(name=>existsSync(join(dir,name)));
+}
+function whisperPresent(){
+  return existsSync(exe)&&existsSync(model);
+}
+/** @param {NodeJS.ProcessEnv} env @param {{parakeetReady?:boolean,whisperReady?:boolean}} [probe] */
+export function secondDecoder(env=process.env,probe={}){
+  if(env.MISO_WHISPER==='0') return null;
+  const parakeetReady=probe.parakeetReady ?? (
+    env.MISO_PARAKEET_MODEL==='1' || parakeetModelPresent()
+  );
+  const whisperReady=probe.whisperReady ?? (
+    env.MISO_WHISPER_PRESENT==='1' || whisperPresent()
+  );
+  if(env.MISO_PARAKEET_SECOND==='1' && parakeetReady) return 'parakeet';
+  if(whisperReady) return 'whisper';
+  return null;
+}
+export const installed=()=>secondDecoder()!=null;
 const veto=/\b(?:no|not|never|don'?t|cancel|stop|without|ignore|instead|unless|type|write|enter|password|send|delete|pay|buy|submit|search|then|said)\b/i;
 export function needsReview(text){
   if(veto.test(text) || text.split(' ').length<3 || text.length>190) return false;
@@ -42,7 +64,8 @@ export function wave(pcm){
   h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);
   return Buffer.concat([h,pcm]);
 }
-export async function transcribe(pcm,signal){
+const python=()=>process.env.MISO_PYTHON||(process.platform==='win32'?'python':'python3');
+async function transcribeWhisper(pcm,signal){
   const audio=wave(pcm);
   try{
     const job=run(exe,['-m',model,'-t','6','-nt','-np','-l','en','-bs','1','-bo','1','-f','-','-otxt','-of','-'],
@@ -51,4 +74,29 @@ export async function transcribe(pcm,signal){
     job.child.stdin.end(audio);
     return (await job).stdout.trim();
   }finally{audio.fill(0);}
+}
+function parakeetSpawn(){
+  const py=python();
+  if(py==='py') return {file:py,args:['-3',parakeetScript,parakeetDir]};
+  if(process.platform==='win32') return {file:py,args:['-3',parakeetScript,parakeetDir]};
+  return {file:py,args:[parakeetScript,parakeetDir]};
+}
+async function transcribeParakeet(pcm,signal){
+  const {file,args}=parakeetSpawn();
+  const job=run(file,args,{windowsHide:true,signal,timeout:5000,maxBuffer:65536});
+  job.child.stdin.on('error',()=>{});
+  job.child.stdin.end(pcm);
+  return (await job).stdout.trim();
+}
+export async function transcribe(pcm,signal){
+  const decoder=secondDecoder();
+  if(decoder==='parakeet'){
+    try{
+      const text=await transcribeParakeet(pcm,signal);
+      if(text) return text;
+    }catch{}
+  }
+  if(whisperPresent() && process.env.MISO_WHISPER!=='0')
+    return transcribeWhisper(pcm,signal).catch(()=>'');
+  return '';
 }
