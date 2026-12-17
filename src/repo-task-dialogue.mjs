@@ -103,19 +103,19 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
       if (job.kind === 'runTests') {
         say('Running tests…');
         const result = await runTests();
-        finishRun(result, 'test', job.thenReadOutput);
+        finishRun(result, 'test');
         return;
       }
       if (job.kind === 'runPackageScript' && runPackageScript) {
         say(`Running ${job.script}…`);
         const result = await runPackageScript(job.script);
-        finishRun(result, job.script, job.thenReadOutput);
+        finishRun(result, job.script);
       }
     })();
     return true;
   }
 
-  function finishRun(result, kind, thenReadOutput = false) {
+  function finishRun(result, kind) {
     if (typeof result === 'string') {
       lastRun = null;
       lastRunKind = null;
@@ -125,8 +125,9 @@ export function repoTaskDialogue({ say, runTests, runPackageScript, repoName }) 
     lastRun = result;
     lastRunKind = kind;
     testReadOffset = 0;
-    say(result.summary);
-    if (thenReadOutput) speakStoredOutput(kind === 'test' ? 'test' : kind, 0);
+    const page = speakTestOutputPage(result, 0, kind);
+    testReadOffset = page.nextOffset;
+    say(page.speech);
   }
 
   return { wanted, offerRunTests, queueRunTests, respond, reset };

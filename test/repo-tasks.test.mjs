@@ -263,12 +263,12 @@ test('run-then-read phrasing is recognized separately from a bare run or read', 
   }
 });
 
-test('repo task dialogue reads output after a confirmed run-then-read chain', async () => {
+test('run-then-read chain speaks output once after confirm', async () => {
   const spoken = [];
   const dialogue = repoTaskDialogue({
     say: text => spoken.push(text),
     runTests: async () => ({
-      summary: 'Tests failed. AssertionError: boom',
+      summary: 'Tests failed. Check the output.',
       stdout: 'ok 1\nnot ok 2\nAssertionError: boom',
       stderr: '',
       code: 1,
@@ -279,17 +279,18 @@ test('repo task dialogue reads output after a confirmed run-then-read chain', as
   assert.equal(dialogue.respond('run tests then read the output'), true);
   assert.equal(dialogue.respond('yes'), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.ok(spoken.length >= 2);
-  assert.match(spoken.at(-2), /boom/);
-  assert.match(spoken.at(-1), /not ok|AssertionError/);
+  assert.match(spoken.at(-1), /not ok 2/);
+  const afterRunCount = spoken.length;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(spoken.length, afterRunCount);
 });
 
-test('repo task dialogue reads stored output on follow-up', async () => {
+test('confirmed test run speaks stored output without a read follow-up', async () => {
   const spoken = [];
   const dialogue = repoTaskDialogue({
     say: text => spoken.push(text),
     runTests: async () => ({
-      summary: 'Tests failed. AssertionError: boom',
+      summary: 'Tests failed. Check the output.',
       stdout: 'ok 1\nnot ok 2\nAssertionError: boom',
       stderr: '',
       code: 1,
@@ -299,9 +300,28 @@ test('repo task dialogue reads stored output on follow-up', async () => {
   assert.equal(dialogue.respond('run tests'), true);
   assert.equal(dialogue.respond('yes'), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(spoken.at(-1), /boom/);
+  assert.match(spoken.at(-1), /not ok 2/);
+});
+
+test('repo task dialogue re-reads stored output when asked after auto speech', async () => {
+  const spoken = [];
+  const dialogue = repoTaskDialogue({
+    say: text => spoken.push(text),
+    runTests: async () => ({
+      summary: 'Tests failed. Check the output.',
+      stdout: 'ok 1\nnot ok 2\nAssertionError: boom',
+      stderr: '',
+      code: 1,
+    }),
+    repoName: () => 'demo-repo',
+  });
+  assert.equal(dialogue.respond('run tests'), true);
+  assert.equal(dialogue.respond('yes'), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(spoken.at(-1), /not ok 2/);
+  const afterRun = spoken.at(-1);
   assert.equal(dialogue.respond('read test output'), true);
-  assert.match(spoken.at(-1), /not ok|AssertionError/);
+  assert.equal(spoken.at(-1), afterRun);
 });
 
 test('read test output without a prior run explains what is missing', () => {
@@ -398,8 +418,9 @@ test('repo task dialogue reads build output only after a build run', async () =>
   assert.equal(dialogue.respond('run build'), true);
   assert.equal(dialogue.respond('yes'), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(dialogue.respond('read build output'), true);
   assert.match(spoken.at(-1), /compiled main|Build finished/);
+  assert.equal(dialogue.respond('read build output'), true);
+  assert.equal(spoken.at(-1), spoken.at(-2));
   assert.equal(dialogue.respond('read test output'), true);
   assert.match(spoken.at(-1), /run the tests/i);
 });
@@ -420,7 +441,6 @@ test('repo task dialogue pages through long stored test output', async () => {
   assert.equal(dialogue.respond('run tests'), true);
   assert.equal(dialogue.respond('yes'), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(dialogue.respond('read test output'), true);
   const first = spoken.at(-1);
   assert.match(first, /Many errors|fail-0/);
 
