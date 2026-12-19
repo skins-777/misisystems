@@ -18,3 +18,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Switch profiles while a health check is still pending. The outgoing model must not start after the new profile is confirmed.
 - After Miso → Mochi → Miso, the idle label, standby tooltip, and settings hint must show the wake phrase the listener actually accepts.
 - Delay a Git summary, then interrupt or sleep before it resolves. The late reply must stay silent and must not cancel newer speech.
+- Press Escape while a reply is playing. Both the session idle timer and the Windows recognizer must return to the normal listening window, while speech onset still keeps the 32 second deadline.

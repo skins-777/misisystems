@@ -51,7 +51,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     speakMs:32000,
     playMs:45000,
     onIdle:()=>sleep(true),
-    onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=globalShortcut.register('Escape',stopSpeech); },
+    onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=globalShortcut.register('Escape',cancelSpeech); },
     onSpeakEnd:()=>{ if(escapeSpeak){ globalShortcut.unregister('Escape'); escapeSpeak=false; } },
   });
   function stopSpeech(){
@@ -59,6 +59,11 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     companion.cancelSpeech();
     turns.playback(false);
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
+  }
+  function cancelSpeech(){
+    stopSpeech();
+    turns.fallback();
+    stopWake?.release?.();
   }
   async function speakAloud(text){
     if(!text || test) return;

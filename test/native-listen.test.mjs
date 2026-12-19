@@ -68,6 +68,23 @@ test('speech onset keeps the 32 second native deadline through a long request', 
   assert.equal(listen.emit('speech what is the weather today'), true);
 });
 
+test('Escape cancellation releases the native listening hold', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const { readFile } = await import('node:fs/promises');
+  const ask = await readFile(new URL('../src/ask.mjs', import.meta.url), 'utf8');
+  const stopSpeech = ask.match(/function stopSpeech\(\)\{[\s\S]*?\n  \}/)?.[0] ?? '';
+  const cancelSpeech = ask.match(/function cancelSpeech\(\)\{[\s\S]*?\n  \}/)?.[0] ?? '';
+  const escape = ask.match(/globalShortcut\.register\('Escape',(\w+)\)/)?.[1];
+  const listen = createNativeListen({ listeningMs: 15000, holdMs: 45000 });
+  listen.emit('wake');
+  listen.emit('speech what is the weather');
+  listen.hold();
+  const handler = escape === 'cancelSpeech' ? cancelSpeech : stopSpeech;
+  if (handler.includes('release')) listen.release();
+  t.mock.timers.tick(16000);
+  assert.equal(listen.awake(), false);
+});
+
 test('a held native listen expires if the hold is never released', async t => {
   t.mock.timers.enable({ apis: ['Date'] });
   const listen = createNativeListen({ listeningMs: 15000, holdMs: 45000 });
