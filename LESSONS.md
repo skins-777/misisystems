@@ -23,3 +23,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Test shutdown while startup is still pending, as well as after the process starts. A late offline health check must not launch llama-server after quit.
 - Test installer reruns with the prior installation present, especially when a later run adds optional components.
 - Verify the actual installed bytes and mock requests, and keep installer tests independent of real model files.
+- Pass `-3` only to the Windows `py` launcher. A PATH with `python` and no `py` or `uv` must still install Pocket TTS.
