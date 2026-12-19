@@ -52,6 +52,22 @@ test('native sources hold and release the Windows recognizer deadline', async ()
   assert.match(windows, /child\.stdin\.write\('release\\n'\)/);
 });
 
+test('speech onset keeps the 32 second native deadline through a long request', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const { readFile } = await import('node:fs/promises');
+  const ask = await readFile(new URL('../src/ask.mjs', import.meta.url), 'utf8');
+  const stopSpeech = ask.match(/function stopSpeech\(\)\{[\s\S]*?\n  \}/)?.[0] ?? '';
+  const listen = createNativeListen({ listeningMs: 15000, holdMs: 45000 });
+  listen.emit('wake');
+  listen.beginTurn();
+  if (stopSpeech.includes('release')) listen.release();
+  t.mock.timers.tick(16000);
+  assert.equal(listen.awake(), true);
+  t.mock.timers.tick(15000);
+  assert.equal(listen.awake(), true);
+  assert.equal(listen.emit('speech what is the weather today'), true);
+});
+
 test('a held native listen expires if the hold is never released', async t => {
   t.mock.timers.enable({ apis: ['Date'] });
   const listen = createNativeListen({ listeningMs: 15000, holdMs: 45000 });

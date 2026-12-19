@@ -12,3 +12,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Test profile-specific actions during a delayed switch as well as after it finishes. Clear and Remember must carry the confirmed profile ID, stay disabled until that snapshot is shown, and leave the other profile’s history and consent untouched.
 - Hold the Windows recognizer through a slow reply that crosses 15 seconds. Interruption should still work while the answer plays, the normal deadline should return when speech finishes, and sleep or a crash bound must end listening.
 - Clear saved conversation while a history write is still pending. Reopening must not restore the deleted turns.
+- Speech onset must keep the native 32 second turn deadline. Stopping playback for a new utterance should not shrink that window back to 15 seconds.

@@ -57,7 +57,6 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     speakTurn++;
     companion.cancelSpeech();
     turns.playback(false);
-    stopWake?.release?.();
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
   }
   async function speakAloud(text){

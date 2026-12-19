@@ -15,6 +15,10 @@ export function createNativeListen({
     return true;
   }
 
+  function beginTurn(speakMs = 32000) {
+    if (now() < until) until = now() + speakMs;
+  }
+
   function hold() {
     until = now() + holdMs;
   }
@@ -27,5 +31,5 @@ export function createNativeListen({
     until = 0;
   }
 
-  return { awake, emit, hold, release, sleep, listeningMs, holdMs };
+  return { awake, emit, beginTurn, hold, release, sleep, listeningMs, holdMs };
 }
