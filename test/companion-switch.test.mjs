@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCompanion } from '../src/companion.mjs';
+import { resolvePreset, loadProfile } from '../src/profiles.mjs';
+import { createLocalVoice } from '../src/local-voice.mjs';
+
+function listen(server) {
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+}
+
+test('switching Miso to Mochi with blank preset and voice uses qwen-coder', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miso-switch-'));
+  const companion = await createCompanion({ userData: dir, which: async () => '' });
+  assert.equal(companion.snapshot().profile, 'miso');
+  assert.equal(companion.snapshot().preset, 'pocket-molmo4b');
+  const mochi = await companion.apply({ profile: 'mochi', preset: '', voice: '' });
+  assert.equal(mochi.profile, 'mochi');
+  assert.equal(mochi.preset, 'qwen-coder');
+  assert.equal(mochi.brain.model, 'Qwen3-8B');
+  const miso = await companion.apply({ profile: 'miso', preset: '', voice: '' });
+  assert.equal(miso.profile, 'miso');
+  assert.equal(miso.preset, 'pocket-molmo4b');
+  assert.equal(miso.brain.model, 'MolmoWeb2-4B');
+  companion.stopServers();
+});
+
+test('a healthy llama-server still has to be serving the selected model', async () => {
+  const seen = [];
+  const server = createServer((req, res) => {
+    seen.push(req.url);
+    if (req.url === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"status":"ok"}');
+      return;
+    }
+    if (req.url === '/v1/models') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'MolmoWeb2-4B' }] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const port = await listen(server);
+  const dir = await mkdtemp(join(tmpdir(), 'miso-model-'));
+  try {
+    const companion = await createCompanion({
+      userData: dir,
+      fetchImpl: (url, options) => fetch(String(url).replace('http://127.0.0.1:8080', `http://127.0.0.1:${port}`), options),
+      which: async () => '',
+    });
+    const snap = await companion.apply({ profile: 'mochi', preset: '', voice: '' });
+    const health = await companion.health();
+    assert.equal(snap.brain.model, 'Qwen3-8B');
+    assert.equal(health.ok, false);
+    assert.match(health.message || '', /Qwen3-8B|manual|switch|model/i);
+    companion.stopServers();
+  } finally {
+    server.close();
+  }
+});
+
+test('choosing Qwen3 after Pocket sends speech to the Qwen3 port, not 8000', async () => {
+  const miso = await loadProfile('miso');
+  const pocket = resolvePreset(miso, 'pocket-molmo4b', 'pocket');
+  const qwen = resolvePreset(miso, 'pocket-molmo4b', 'qwen3');
+  const text = resolvePreset(miso, 'pocket-molmo4b', 'text');
+  assert.equal(pocket.voice.endpoint, 'http://127.0.0.1:8000');
+  assert.equal(qwen.voice.backend, 'qwen3');
+  assert.equal(qwen.voice.endpoint, 'http://127.0.0.1:8100');
+  assert.notEqual(qwen.voice.endpoint, pocket.voice.endpoint);
+  assert.equal(text.voice.backend, 'text');
+  assert.equal(text.voice.endpoint, '');
+
+  const destinations = [];
+  const voice = createLocalVoice({
+    backend: qwen.voice.backend,
+    endpoint: qwen.voice.endpoint,
+    model: qwen.voice.model,
+    fetchImpl: async url => {
+      destinations.push(String(url));
+      return new Response(Buffer.from('RIFF'), { status: 200, headers: { 'Content-Type': 'audio/wav' } });
+    },
+    which: async () => '',
+  });
+  const spoken = await voice.speak('Switch voices');
+  assert.equal(spoken.fallback, false);
+  assert.deepEqual(destinations, ['http://127.0.0.1:8100/v1/audio/speech']);
+});
+
+test('preset changes and missing voices keep the matching local destination', async () => {
+  const miso = await loadProfile('miso');
+  const haru = resolvePreset(miso, 'haru-molmo2b');
+  assert.equal(haru.voice.backend, 'haru');
+  assert.equal(haru.voice.endpoint, 'http://127.0.0.1:8090');
+  const missing = createLocalVoice({
+    backend: 'qwen3',
+    endpoint: 'http://127.0.0.1:8100',
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+  });
+  const result = await missing.speak('No engine');
+  assert.equal(result.fallback, true);
+});

@@ -58,12 +58,45 @@ export function createLocalBrain({
     return fetchImpl(url, { ...options, signal: combined, redirect: 'error' });
   }
 
+  function modelMatches(served) {
+    const wanted = String(model || '').toLowerCase();
+    return served.some(name => {
+      const value = String(name || '').toLowerCase();
+      return value === wanted || value.includes(wanted) || wanted.includes(value);
+    });
+  }
+
+  async function servedModels() {
+    try {
+      const res = await request('/v1/models', { method: 'GET' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const rows = data?.data || data?.models || [];
+      return rows.map(item => item.id || item.name || item.model).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
   async function health() {
     try {
       const res = await request('/health', { method: 'GET' });
-      if (res.ok) return { ok: true };
-      const models = await request('/v1/models', { method: 'GET' });
-      return { ok: models.ok };
+      let ok = res.ok;
+      if (!ok) {
+        const models = await request('/v1/models', { method: 'GET' });
+        ok = models.ok;
+      }
+      if (!ok) return { ok: false };
+      const served = await servedModels();
+      if (served.length && !modelMatches(served)) {
+        return {
+          ok: false,
+          mismatch: true,
+          served,
+          message: `The local brain is running, but it is serving ${served[0]} instead of ${model}. Restart llama-server with the selected model.`,
+        };
+      }
+      return { ok: true, served };
     } catch {
       return { ok: false };
     }
@@ -72,6 +105,7 @@ export function createLocalBrain({
   async function ensureRunning() {
     const first = await health();
     if (first.ok) return first;
+    if (first.mismatch) return first;
     if (!autoStart || typeof startServer !== 'function') return { ok: false, offline: true };
     if (!starting) {
       starting = Promise.resolve()
@@ -79,10 +113,11 @@ export function createLocalBrain({
         .catch(() => null)
         .finally(() => { starting = null; });
     }
-    await starting;
+    const started = await starting;
+    if (!started) return { ok: false, offline: true };
     for (let i = 0; i < 20; i++) {
       const next = await health();
-      if (next.ok) return next;
+      if (next.ok || next.mismatch) return next;
       await new Promise(resolve => setTimeout(resolve, 150));
     }
     return { ok: false, offline: true };
@@ -91,8 +126,9 @@ export function createLocalBrain({
   async function chat(messages, { signal } = {}) {
     const ready = await ensureRunning();
     if (!ready.ok) {
-      const error = new Error(BRAIN_OFFLINE);
-      error.offline = true;
+      const error = new Error(ready.mismatch ? ready.message : BRAIN_OFFLINE);
+      error.offline = !ready.mismatch;
+      error.mismatch = !!ready.mismatch;
       throw error;
     }
     const body = {

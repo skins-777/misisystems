@@ -17,6 +17,11 @@ test('local brain talks to a mock 127.0.0.1 OpenAI-compatible server', async () 
       res.end('{"status":"ok"}');
       return;
     }
+    if (req.url === '/v1/models') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'MolmoWeb2-4B' }] }));
+      return;
+    }
     let body = '';
     req.on('data', chunk => { body += chunk; });
     req.on('end', () => {

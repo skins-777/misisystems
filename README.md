@@ -6,11 +6,16 @@ Miso is the default everyday companion. Mochi remains available as a code-tutor 
 
 Click the label under the companion, or open **Ask Mochi settings**, and pick a profile.
 
-- **Miso** is the default everyday companion. Wake him with **“Hey Miso”**. The default preset is **Pocket TTS on the CPU** plus **MolmoWeb2-4B on the GPU** through local `llama-server`. `Qwen3-VL-4B` is a drop-in fallback if you point `llama-server` at that GGUF instead. Memory lives in the `miso` folder under the app’s user data.
-- **Mochi** is the code-tutor and explainer profile. Wake him with **“Hey Mochi”**. The default preset is ready for **Qwen3-8B** or another coding model on the same local `llama-server`. Memory lives in a separate `mochi` folder.
-- An optional Miso preset, **Haru-4B (GPU) + MolmoWeb2-2B (CPU)**, is in `profiles/miso.json` so you can benchmark the other split on an 8 GB RTX 2070. Change the preset or spoken voice in settings. Switching voices is a profile or settings change: Pocket TTS, Kokoro-82M, Qwen3-TTS / Libra-TTS, Haru-4B via `speech.cpp`, or text only.
+- **Miso** is the default everyday companion. Wake him with **“Hey Miso”**. The default preset is **Pocket TTS on the CPU** plus **MolmoWeb2-4B on the GPU** through local `llama-server`. `Qwen3-VL-4B` is a drop-in fallback if you point `llama-server` at that GGUF instead. Conversation memory stays in the current session unless you opt in, and then it lives in the `miso` folder under the app’s user data.
+- **Mochi** is the code-tutor and explainer profile. Wake him with **“Hey Mochi”**. The default preset is ready for **Qwen3-8B** or another coding model on the same local `llama-server`. Its optional saved memory lives in a separate `mochi` folder.
+- An optional Miso preset, **Haru-4B (GPU) + MolmoWeb2-2B (CPU)**, is in `profiles/miso.json` so you can benchmark the other split on an 8 GB RTX 2070. Change the preset or spoken voice in settings. Switching voices also switches the local endpoint: Pocket TTS on port 8000, Qwen3-TTS on port 8100, Haru-4B on port 8090, Kokoro by local CLI, or text only.
 
-All inference stays on this PC. The app talks only to `127.0.0.1` or `localhost`. If `llama-server` or the voice engine is not running, Miso shows a plain-English message or keeps the reply on screen. `pnpm test` never downloads model weights.
+Local conversation stays on this PC. After setup, the app talks only to `127.0.0.1` or `localhost` for the brain and voice. If `llama-server` is healthy but still serving the previous model, Miso asks you to restart that server unless this app started the process itself. If the brain or voice engine is not running, Miso shows a plain-English message or keeps the reply on screen.
+
+These are separate from local conversation:
+
+- The PowerShell install scripts may download llama.cpp, optional GGUF weights, or Pocket TTS when you run them. `pnpm test` never downloads model weights.
+- **Answer screen questions · OpenAI** is the existing optional hosted mode. It still uses your API key and is not part of the local Miso/Mochi conversation path.
 
 On Windows, after the usual `pnpm install`:
 
@@ -22,7 +27,7 @@ On Windows, after the usual `pnpm install`:
 pnpm start
 ```
 
-`install-llama.ps1` fetches the pinned CUDA llama.cpp build. Add `-Cpu` for the CPU build. `-DownloadModel` is optional and is the only step that fetches GGUF weights. Then say **“Hey Miso”**, wait for **Listening**, and ask something like “What should I cook tonight?”. Instant commands such as “open chrome” or “scroll down” still use the existing local rules. Press **Esc** or start talking again to stop spoken playback.
+`install-llama.ps1` fetches the pinned CUDA llama.cpp build. Add `-Cpu` for the CPU build. `-DownloadModel` is optional and is the only step that fetches GGUF weights. Then say **“Hey Miso”**, wait for **Listening**, and ask something like “What should I cook tonight?”. Instant commands such as “open chrome” or “scroll down” still use the existing local rules. Press **Esc** or start talking again to stop spoken playback. Live Windows wake, profile switching, interruption, and offline fallback still need a desktop session with a microphone; those checks are not run in CI.
 
 To try the alternate 8 GB split, choose **Haru-4B (GPU) + MolmoWeb2-2B (CPU)** in settings, start `llama-server` with `./scripts/start-llama.ps1 -Preset haru-molmo2b`, and run Haru through a local `speech.cpp` install.
 

@@ -16,9 +16,10 @@ export async function createCompanion({
   let voice;
   let conversation;
   let llamaChild = null;
+  let switchMessage = '';
 
   async function rebuild() {
-    const { profile, preset, dataDir } = state;
+    const { profile, preset, dataDir, saved } = state;
     brain = createLocalBrain({
       endpoint: preset.brain.endpoint,
       model: preset.brain.model,
@@ -51,21 +52,56 @@ export async function createCompanion({
     conversation = createConversation({
       brain,
       memoryPath: join(dataDir, 'memory.json'),
+      persist: saved.persistMemory === true,
     });
     await conversation.load();
+    await reconcileBrain();
+  }
+
+  async function reconcileBrain() {
+    switchMessage = '';
+    const health = await brain.health();
+    if (health.ok || !health.mismatch) return health;
+    if (llamaChild) {
+      llamaChild.kill?.();
+      llamaChild = null;
+      await brain.ensureRunning();
+      const next = await brain.health();
+      if (!next.ok && next.mismatch) {
+        switchMessage = next.message;
+      }
+      return next;
+    }
+    switchMessage = health.message ||
+      `llama-server is running, but it is not serving ${state.preset.brain.model}. Restart it with the selected model.`;
+    return { ...health, message: switchMessage };
   }
 
   await rebuild();
 
   async function apply(next = {}) {
-    const saved = {
-      profile: next.profile || state.saved.profile,
-      preset: next.preset || state.saved.preset,
-      voice: next.voice || state.saved.voice,
-    };
-    await saveCompanionConfig(state.configPath, saved);
+    const profile = typeof next.profile === 'string' && next.profile ? next.profile : state.saved.profile;
+    const profileChanged = profile !== state.saved.profile;
+    const preset = profileChanged
+      ? (typeof next.preset === 'string' ? next.preset : '')
+      : (Object.hasOwn(next, 'preset') ? String(next.preset || '') : state.saved.preset);
+    const presetChanged = profileChanged || (Object.hasOwn(next, 'preset') && String(next.preset || '') !== state.saved.preset);
+    const nextVoice = presetChanged
+      ? (typeof next.voice === 'string' ? next.voice : '')
+      : (Object.hasOwn(next, 'voice') ? String(next.voice || '') : state.saved.voice);
+    const persistMemory = Object.hasOwn(next, 'persistMemory')
+      ? next.persistMemory === true
+      : state.saved.persistMemory === true;
+    await saveCompanionConfig(state.configPath, { profile, preset, voice: nextVoice, persistMemory });
+    if (profileChanged || presetChanged) {
+      if (llamaChild) {
+        llamaChild.kill?.();
+        llamaChild = null;
+      }
+    }
     state = await resolveCompanion(userData);
     voice?.cancel();
+    await conversation?.reset?.({ disk: false });
     await rebuild();
     return snapshot();
   }
@@ -79,6 +115,7 @@ export async function createCompanion({
       preset: state.preset.id,
       presetLabel: state.preset.label,
       voice: state.preset.voice.backend,
+      persistMemory: state.saved.persistMemory === true,
       voices: state.profile.voices,
       presets: Object.values(state.profile.presets).map(preset => ({ id: preset.id, label: preset.label })),
       profiles: state.profiles.map(profile => ({
@@ -87,16 +124,21 @@ export async function createCompanion({
         wakeWord: profile.wakeWord,
       })),
       brain: state.preset.brain,
+      switchMessage,
     };
   }
 
   return {
     snapshot,
     apply,
-    health: () => brain.health(),
+    health: async () => {
+      const health = await brain.health();
+      if (health.mismatch && switchMessage) return { ...health, message: switchMessage };
+      return health;
+    },
     converse: (text, options) => conversation.answer(text, options),
     followUpActive: () => conversation.active(),
-    resetConversation: () => conversation.reset(),
+    resetConversation: (options) => conversation.reset(options ?? { disk: true }),
     speak: (text, options) => voice.speak(text, options),
     cancelSpeech: () => voice.cancel(),
     wakeName: () => state.profile.wakeName,

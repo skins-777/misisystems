@@ -12,5 +12,7 @@ button:disabled { opacity:.5; }
 #wake,#profile,#preset,#voice { width:100%; margin:6px 0 0; padding:10px; background:#1b2b40; border:1px solid #9cedf844; border-radius:10px; color:#aff5ff; font:600 14px 'Segoe UI'; }
 #hint,#local { color:#aff5ff; }
 #profile,#preset,#voice { margin-bottom:10px; }
+#memory { margin-right:8px; }
+#forget { margin:8px 0 12px; }
 form { border-top:1px solid #ffffff24; padding-top:14px; }
 #done { float:right; margin:5px 0 0; }

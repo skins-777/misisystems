@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { declinedOpenQuestion } from './code-question.mjs';
 import { requestBody } from './navigation.mjs';
@@ -26,17 +26,17 @@ export function openQuestionWanted(raw, { followUpActive = false } = {}) {
 export function createConversation({
   brain,
   memoryPath,
+  persist = false,
   maxTurns = 8,
 } = {}) {
   let turns = [];
   let loaded = false;
+  let epoch = 0;
 
   async function load() {
-    if (loaded || !memoryPath) {
-      loaded = true;
-      return turns;
-    }
+    if (loaded) return turns;
     loaded = true;
+    if (!persist || !memoryPath) return turns;
     try {
       const data = JSON.parse(await readFile(memoryPath, 'utf8'));
       if (Array.isArray(data?.turns)) {
@@ -50,29 +50,54 @@ export function createConversation({
     return turns;
   }
 
-  async function save() {
-    if (!memoryPath) return;
+  async function save(mine) {
+    if (!persist || !memoryPath || mine !== epoch) return;
     await mkdir(dirname(memoryPath), { recursive: true });
     await writeFile(memoryPath, JSON.stringify({ turns: turns.slice(-maxTurns * 2) }, null, 2) + '\n', 'utf8');
   }
 
-  function reset() {
+  async function clearDisk() {
+    if (!memoryPath) return;
+    await unlink(memoryPath).catch(() => {});
+  }
+
+  async function reset({ disk = false } = {}) {
+    epoch += 1;
     turns = [];
+    loaded = true;
+    if (disk || persist) await clearDisk();
   }
 
   async function answer(raw, { signal } = {}) {
     const text = typeof raw === 'string' ? raw.trim() : '';
     if (!text) return 'Say that again?';
+    const mine = epoch;
     await load();
     const history = turns.slice(-maxTurns * 2);
     try {
       const reply = await brain.chat([...history, { role: 'user', content: text }], { signal });
+      if (mine !== epoch || signal?.aborted) {
+        const error = new Error('cancelled');
+        error.name = 'AbortError';
+        throw error;
+      }
       turns.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
       turns = turns.slice(-maxTurns * 2);
-      await save().catch(() => {});
+      await save(mine).catch(() => {});
+      if (mine !== epoch) {
+        turns = [];
+        const error = new Error('cancelled');
+        error.name = 'AbortError';
+        throw error;
+      }
       return reply;
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
+      if (mine !== epoch) {
+        const cancelled = new Error('cancelled');
+        cancelled.name = 'AbortError';
+        throw cancelled;
+      }
       if (error?.offline) return BRAIN_OFFLINE;
       return error?.message || BRAIN_OFFLINE;
     }

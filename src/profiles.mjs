@@ -4,6 +4,13 @@ import { localOrigin } from './local-url.mjs';
 
 export const DEFAULT_PROFILE = 'miso';
 export const VOICE_BACKENDS = ['pocket', 'kokoro', 'qwen3', 'haru', 'text'];
+export const VOICE_DEFAULTS = {
+  pocket: { endpoint: 'http://127.0.0.1:8000', model: '', device: 'cpu' },
+  kokoro: { endpoint: '', model: '', device: 'cpu' },
+  qwen3: { endpoint: 'http://127.0.0.1:8100', model: 'qwen3-tts', device: 'cpu' },
+  haru: { endpoint: 'http://127.0.0.1:8090', model: 'haru-4b', device: 'gpu' },
+  text: { endpoint: '', model: '', device: 'cpu' },
+};
 
 const PROFILE_DIR = join(import.meta.dirname, '..', 'profiles');
 
@@ -101,10 +108,17 @@ export async function loadProfile(id = DEFAULT_PROFILE, dir = PROFILE_DIR) {
 
 export function resolvePreset(profile, presetId, voiceBackend) {
   const preset = profile.presets[presetId] || profile.presets[profile.defaultPreset];
-  const voice = {
-    ...preset.voice,
-    backend: VOICE_BACKENDS.includes(voiceBackend) ? voiceBackend : preset.voice.backend,
-  };
+  const backend = VOICE_BACKENDS.includes(voiceBackend) ? voiceBackend : preset.voice.backend;
+  const voice = backend === preset.voice.backend
+    ? { ...preset.voice, backend }
+    : {
+      backend,
+      endpoint: VOICE_DEFAULTS[backend].endpoint,
+      model: VOICE_DEFAULTS[backend].model,
+      device: VOICE_DEFAULTS[backend].device,
+      cli: '',
+    };
+  if (voice.endpoint) voice.endpoint = localOrigin(voice.endpoint);
   return { ...preset, voice };
 }
 
@@ -113,13 +127,14 @@ export function profileDataDir(userData, profile) {
 }
 
 export async function loadCompanionConfig(path) {
-  const empty = { profile: DEFAULT_PROFILE, preset: '', voice: '' };
+  const empty = { profile: DEFAULT_PROFILE, preset: '', voice: '', persistMemory: false };
   try {
     const data = JSON.parse(await readFile(path, 'utf8'));
     return {
       profile: typeof data.profile === 'string' ? data.profile : DEFAULT_PROFILE,
       preset: typeof data.preset === 'string' ? data.preset : '',
       voice: typeof data.voice === 'string' ? data.voice : '',
+      persistMemory: data.persistMemory === true,
     };
   } catch {
     return empty;
@@ -132,6 +147,7 @@ export async function saveCompanionConfig(path, config) {
     profile: config.profile || DEFAULT_PROFILE,
     preset: config.preset || '',
     voice: config.voice || '',
+    persistMemory: config.persistMemory === true,
   };
   await writeFile(path, JSON.stringify(payload, null, 2) + '\n', 'utf8');
 }
@@ -156,6 +172,7 @@ export async function resolveCompanion(userData, dir = PROFILE_DIR) {
       profile: profile.id,
       preset: preset.id,
       voice: preset.voice.backend,
+      persistMemory: saved.persistMemory === true,
     },
   };
 }

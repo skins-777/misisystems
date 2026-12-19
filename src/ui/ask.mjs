@@ -3,6 +3,8 @@ const wake=document.querySelector('#wake');
 const profile=document.querySelector('#profile');
 const preset=document.querySelector('#preset');
 const voice=document.querySelector('#voice');
+const memory=document.querySelector('#memory');
+const forget=document.querySelector('#forget');
 let mode='off';
 const [save,remove]=document.querySelectorAll('form button');
 const done=document.querySelector('#done');
@@ -27,10 +29,11 @@ function fillCompanion(state){
   }));
   preset.value=state.preset;
   voice.value=state.voice;
+  memory.checked=!!state.persistMemory;
   const wakeLabel=document.querySelector('label[for="wake"]');
   if(wakeLabel && state.wakeWord) wakeLabel.textContent='“'+state.wakeWord+'”';
   document.querySelector('h1').textContent='Ask '+state.displayName;
-  document.querySelector('#local').textContent=state.displayName+' talks through a local brain and voice on 127.0.0.1. Desktop commands stay instant. If llama-server or the voice engine is not running, the reply stays on screen.';
+  document.querySelector('#local').textContent=state.switchMessage || (state.displayName+' talks through a local brain and voice on 127.0.0.1. Desktop commands stay instant. If llama-server or the voice engine is not running, the reply stays on screen.');
 }
 async function updateCompanion(command,value){
   done.disabled=save.disabled=remove.disabled=wake.disabled=profile.disabled=preset.disabled=voice.disabled=true;
@@ -68,5 +71,7 @@ wake.onchange=()=>update('wake');
 profile.onchange=()=>updateCompanion('profile',profile.value);
 preset.onchange=()=>updateCompanion('preset',preset.value);
 voice.onchange=()=>updateCompanion('voice',voice.value);
+memory.onchange=()=>updateCompanion('memory',memory.checked);
+forget.onclick=()=>updateCompanion('reset-memory');
 updateCompanion('status');
 update('status');
