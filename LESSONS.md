@@ -1,0 +1,9 @@
+# Lessons from review
+
+Short examples for Mochi. Link each lesson to the PR and a check that would catch the mistake. Changes to the rules in [IMPROVE.md](IMPROVE.md) need Gio's approval.
+
+## [#57](https://github.com/skins-777/misisystems/pull/57) · Local profiles and speech
+
+- Switch Miso → Mochi → Miso in one running session. Check the model actually serving requests and the voice endpoint, along with the labels.
+- Test memory with synthetic text. Check opt-in, profile isolation and reopening after a reset, including a reply that finishes late.
+- Interrupt an answer mid-request and simulate a slow one. A cancelled turn must stay silent and a valid pending reply must survive the idle timeout.
