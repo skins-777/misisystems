@@ -126,8 +126,8 @@ export function fixture(){
       this.snapshot=()=>assert.fail('local reactions cannot capture a screen');
       wake('ready');
       wake('spin');
-      assert.equal(await label(),'Mochi◉');
-      for(const [word,expected] of [['wake','Listening'],['level 22','Listening'],['spin','Spin!'],['jump','Jump!'],['sleep','Mochi◉']]){
+      assert.equal(await label(),'Miso◉');
+      for(const [word,expected] of [['wake','Listening'],['level 22','Listening'],['spin','Spin!'],['jump','Jump!'],['sleep','Miso◉']]){
         wake(word);
         assert.equal(await label(),expected);
       }

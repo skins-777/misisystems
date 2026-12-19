@@ -39,6 +39,18 @@ function fillCompanion(state){
   if(wakeLabel && state.wakeWord) wakeLabel.textContent='“'+state.wakeWord+'”';
   document.querySelector('h1').textContent='Ask '+state.displayName;
   document.querySelector('#local').textContent=state.switchMessage || (state.displayName+' talks through a local brain and voice on 127.0.0.1. Desktop commands stay instant. If llama-server or the voice engine is not running, the reply stays on screen.');
+  refreshHint();
+}
+function refreshHint(){
+  const name=confirmed?.displayName || document.querySelector('h1').textContent.replace(/^Ask /,'') || 'Mochi';
+  const wakeWord=confirmed?.wakeWord || document.querySelector('label[for="wake"]').textContent.replace(/[“”]/g,'') || 'Hey Mochi';
+  const commands='Say “'+wakeWord+'”, pause, then try “come here”, “move out of the way”, “look at this”, “what are you doing”, “dance”, “spin”, “jump”, “hello”, “thank you” or “go to sleep”. Audio stays on this device.';
+  document.querySelector('#hint').textContent={
+    off:'Choose React only to try '+name+' without an API key.',
+    local:commands,vosk:commands,
+    natural:'Say “'+name+'”, wait for Listening, then try “open a new tab” in Chrome or “skip to two minutes” on YouTube. Open questions go to the local brain. Live words appear on screen. Speech stays local. Nearby voices can trigger actions.',
+    on:'Wait for Listening, then ask. A pause sends the question. Background speech can trigger this too. Press Esc to cancel.'
+  }[mode];
 }
 async function updateCompanion(command,value){
   setCompanionBusy(true);
@@ -60,15 +72,7 @@ async function update(command) {
   if(result.error) { wake.value=mode; status.textContent=result.error; return; }
   wake.querySelector('[value="on"]').disabled=!result.configured;
   wake.value=mode=result.mode;
-  const name=document.querySelector('h1').textContent.replace(/^Ask /,'') || 'Mochi';
-  const wakeWord=document.querySelector('label[for="wake"]').textContent.replace(/[“”]/g,'') || 'Hey Mochi';
-  const commands='Say “'+wakeWord+'”, pause, then try “come here”, “move out of the way”, “look at this”, “what are you doing”, “dance”, “spin”, “jump”, “hello”, “thank you” or “go to sleep”. Audio stays on this device.';
-  document.querySelector('#hint').textContent={
-    off:'Choose React only to try '+name+' without an API key.',
-    local:commands,vosk:commands,
-    natural:'Say “'+name+'”, wait for Listening, then try “open a new tab” in Chrome or “skip to two minutes” on YouTube. Open questions go to the local brain. Live words appear on screen. Speech stays local. Nearby voices can trigger actions.',
-    on:'Wait for Listening, then ask. A pause sends the question. Background speech can trigger this too. Press Esc to cancel.'
-  }[mode];
+  refreshHint();
   remove.hidden=!result.configured;
   save.textContent=result.configured?'Replace key':'Save key';
   status.textContent=result.configured?'Saved in Windows Credential Manager.':'Stored locally in Windows Credential Manager.';

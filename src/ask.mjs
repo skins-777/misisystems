@@ -88,6 +88,11 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     dock.webContents.send('voice',{command,id});
     if(command==='feedback' && typeof id==='string') void speakAloud(id);
   };
+  function publishProfile(){
+    if(dock.isDestroyed()) return;
+    const snap=companion.snapshot();
+    send('profile',{displayName:snap.displayName,wakeWord:snap.wakeWord});
+  }
   const preference=join(app.getPath('userData'),'hey-mochi.txt');
   let mode='off', stopWake, quitting=false, awake;
   let stopFlight;
@@ -684,6 +689,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         const snap=await companion.apply(next);
         pause();
         resume();
+        publishProfile();
         return snap;
       }
       return companion.snapshot();
@@ -789,6 +795,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     mode=wakeMode(saved,configured);
     if(mode==='local' && process.argv.includes('--try-vosk')) mode='vosk';
     if(['local','vosk'].includes(mode) && process.argv.includes('--try-natural')) mode='natural';
+    publishProfile();
     resume();
   } catch { configured=false; }
   if(!globalShortcut.register('Control+Shift+Space',()=>begin())) {
