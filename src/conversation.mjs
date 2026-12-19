@@ -28,6 +28,7 @@ export function createConversation({
   memoryPath,
   persist = false,
   maxTurns = 8,
+  unlinkFile = unlink,
 } = {}) {
   let turns = [];
   let loaded = false;
@@ -58,14 +59,23 @@ export function createConversation({
 
   async function clearDisk() {
     if (!memoryPath) return;
-    await unlink(memoryPath).catch(() => {});
+    try {
+      await unlinkFile(memoryPath);
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        const failed = new Error('Could not clear saved conversation history.');
+        failed.cause = error;
+        failed.code = error?.code;
+        throw failed;
+      }
+    }
   }
 
   async function reset({ disk = false } = {}) {
     epoch += 1;
     turns = [];
     loaded = true;
-    if (disk || persist) await clearDisk();
+    if (disk) await clearDisk();
   }
 
   async function answer(raw, { signal } = {}) {

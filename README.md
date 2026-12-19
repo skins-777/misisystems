@@ -6,7 +6,7 @@ Miso is the default everyday companion. Mochi remains available as a code-tutor 
 
 Click the label under the companion, or open **Ask Mochi settings**, and pick a profile.
 
-- **Miso** is the default everyday companion. Wake him with **“Hey Miso”**. The default preset is **Pocket TTS on the CPU** plus **MolmoWeb2-4B on the GPU** through local `llama-server`. `Qwen3-VL-4B` is a drop-in fallback if you point `llama-server` at that GGUF instead. Conversation memory stays in the current session unless you opt in, and then it lives in the `miso` folder under the app’s user data.
+- **Miso** is the default everyday companion. Wake him with **“Hey Miso”**. The default preset is **Pocket TTS on the CPU** plus **MolmoWeb2-4B on the GPU** through local `llama-server`. `Qwen3-VL-4B` is a drop-in fallback if you point `llama-server` at that GGUF instead. Conversation memory stays in the current session unless that profile opts in. Miso’s opt-in does not turn on Mochi’s memory. Saved history is deleted only when you choose **Clear saved conversation**.
 - **Mochi** is the code-tutor and explainer profile. Wake him with **“Hey Mochi”**. The default preset is ready for **Qwen3-8B** or another coding model on the same local `llama-server`. Its optional saved memory lives in a separate `mochi` folder.
 - An optional Miso preset, **Haru-4B (GPU) + MolmoWeb2-2B (CPU)**, is in `profiles/miso.json` so you can benchmark the other split on an 8 GB RTX 2070. Change the preset or spoken voice in settings. Switching voices also switches the local endpoint: Pocket TTS on port 8000, Qwen3-TTS on port 8100, Haru-4B on port 8090, Kokoro by local CLI, or text only.
 

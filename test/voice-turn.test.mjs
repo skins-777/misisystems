@@ -31,6 +31,49 @@ test('a 16 second answer is kept alive while inference is running', async () => 
   assert.deepEqual(slept, ['idle']);
 });
 
+test('interrupt clears a released idle timer so it cannot fire later', async () => {
+  const slept = [];
+  const guard = createTurnGuard({
+    idleMs: 30,
+    inferMs: 80,
+    onIdle: () => slept.push('idle'),
+  });
+  const turn = guard.begin();
+  guard.release(turn.token);
+  guard.interrupt();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual(slept, []);
+  guard.stop();
+});
+
+test('ask lifecycle keeps one captured turn across inference, playback and the idle timer', async () => {
+  const { createAskLifecycle } = await import('../src/ask-lifecycle.mjs');
+  const events = [];
+  const life = createAskLifecycle({
+    idleMs: 40,
+    inferMs: 90,
+    speakMs: 70,
+    onIdle: () => events.push('idle'),
+    onSpeakStart: () => events.push('escape-on'),
+    onSpeakEnd: () => events.push('escape-off'),
+  });
+  const turn = life.hear();
+  life.infer(turn);
+  await new Promise(resolve => setTimeout(resolve, 55));
+  assert.equal(life.current(turn), true);
+  assert.deepEqual(events, []);
+  life.release(turn);
+  life.playback();
+  life.interrupt();
+  await new Promise(resolve => setTimeout(resolve, 55));
+  assert.equal(events.includes('idle'), false);
+  assert.deepEqual(events.filter(item => item.startsWith('escape')), ['escape-on', 'escape-off']);
+  const next = life.hear();
+  assert.equal(life.current(turn), false);
+  assert.equal(life.current(next), true);
+  life.stop();
+});
+
 test('playback finish releases the Escape cancel hook', () => {
   const events = [];
   const guard = createTurnGuard({

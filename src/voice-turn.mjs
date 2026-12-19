@@ -35,6 +35,7 @@ export function createTurnGuard({
     abort?.abort();
     abort = null;
     token += 1;
+    clear();
     if (speaking) {
       speaking = false;
       onSpeakEnd?.();

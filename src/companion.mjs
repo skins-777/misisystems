@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { createConversation } from './conversation.mjs';
 import { createLocalBrain, findLlamaServer, spawnLlamaServer } from './local-brain.mjs';
 import { createLocalVoice } from './local-voice.mjs';
-import { resolveCompanion, saveCompanionConfig } from './profiles.mjs';
+import { profilePersistMemory, resolveCompanion, saveCompanionConfig } from './profiles.mjs';
 
 export async function createCompanion({
   userData,
@@ -23,6 +23,7 @@ export async function createCompanion({
     brain = createLocalBrain({
       endpoint: preset.brain.endpoint,
       model: preset.brain.model,
+      aliases: [preset.brain.gguf, preset.brain.fallbackModel, preset.brain.hf].filter(Boolean),
       systemPrompt: profile.systemPrompt,
       fetchImpl,
       autoStart: preset.brain.autoStart,
@@ -52,7 +53,7 @@ export async function createCompanion({
     conversation = createConversation({
       brain,
       memoryPath: join(dataDir, 'memory.json'),
-      persist: saved.persistMemory === true,
+      persist: state.persistMemory === true,
     });
     await conversation.load();
     await reconcileBrain();
@@ -89,9 +90,8 @@ export async function createCompanion({
     const nextVoice = presetChanged
       ? (typeof next.voice === 'string' ? next.voice : '')
       : (Object.hasOwn(next, 'voice') ? String(next.voice || '') : state.saved.voice);
-    const persistMemory = Object.hasOwn(next, 'persistMemory')
-      ? next.persistMemory === true
-      : state.saved.persistMemory === true;
+    const persistMemory = { ...(state.saved.persistMemory || {}) };
+    if (Object.hasOwn(next, 'persistMemory')) persistMemory[state.saved.profile] = next.persistMemory === true;
     await saveCompanionConfig(state.configPath, { profile, preset, voice: nextVoice, persistMemory });
     if (profileChanged || presetChanged) {
       if (llamaChild) {
@@ -102,6 +102,7 @@ export async function createCompanion({
     state = await resolveCompanion(userData);
     voice?.cancel();
     await conversation?.reset?.({ disk: false });
+    // Keep opted-in history on disk. Only an explicit clear deletes it.
     await rebuild();
     return snapshot();
   }
@@ -115,7 +116,7 @@ export async function createCompanion({
       preset: state.preset.id,
       presetLabel: state.preset.label,
       voice: state.preset.voice.backend,
-      persistMemory: state.saved.persistMemory === true,
+      persistMemory: state.persistMemory === true,
       voices: state.profile.voices,
       presets: Object.values(state.profile.presets).map(preset => ({ id: preset.id, label: preset.label })),
       profiles: state.profiles.map(profile => ({

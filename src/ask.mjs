@@ -23,7 +23,7 @@ import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
 import { createCompanion } from './companion.mjs';
 import { openQuestionWanted } from './conversation.mjs';
-import { createTurnGuard } from './voice-turn.mjs';
+import { createAskLifecycle } from './ask-lifecycle.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
@@ -44,9 +44,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   let active, settings, configured=false, ready=false, serial=0;
   const companion=test?.companion ?? await createCompanion({userData:app.getPath('userData')});
   let speakTurn=0, escapeSpeak=false, converseAbort=null;
-  const turns=createTurnGuard({
+  const turns=createAskLifecycle({
     idleMs:15000,
     inferMs:45000,
+    speakMs:32000,
     onIdle:()=>sleep(true),
     onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=globalShortcut.register('Escape',stopSpeech); },
     onSpeakEnd:()=>{ if(escapeSpeak){ globalShortcut.unregister('Escape'); escapeSpeak=false; } },
@@ -54,7 +55,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   function stopSpeech(){
     speakTurn++;
     companion.cancelSpeech();
-    turns.speaking(false);
+    turns.playback(false);
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
   }
   async function speakAloud(text){
@@ -65,7 +66,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     try{
       const result=await companion.speak(text);
       if(turn!==speakTurn || dock.isDestroyed() || result?.fallback || !result?.bytes) return;
-      turns.speaking(true);
+      turns.playback(true);
       dock.webContents.send('voice',{command:'speak',id:{bytes:result.bytes,mime:result.mime||'audio/wav'}});
     }catch{}
   }
@@ -138,15 +139,12 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   }
   async function converse(text){
     const turn=token;
+    const held=turns.token();
     if(!text) return missed(text);
     converseAbort?.abort();
     converseAbort=new AbortController();
     const signal=converseAbort.signal;
-    turns.hold(turns.token());
-    if(awake){
-      clearTimeout(awake);
-      awake=setTimeout(()=>sleep(true),45000);
-    }
+    turns.infer(held);
     send('transcript','Thinking…');
     let reply;
     try{
@@ -155,7 +153,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       if(error?.name==='AbortError' || signal.aborted) return;
       reply=error?.message;
     }
-    turns.release(turns.token());
+    if(!turns.current(held)) return;
+    turns.release(held);
     if(!awake || token!==turn || settings || active || blocked() || signal.aborted) return;
     send('feedback',reply);
   }
@@ -195,6 +194,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   function extend(){
     clearTimeout(awake);
     awake=setTimeout(()=>sleep(true),natural()?15000:8000);
+    if(turns.token()) turns.release(turns.token());
     pointer.refresh();
     dialogue.refresh();
   }
@@ -216,7 +216,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     if(!awake) return;
     token++;
     converseAbort?.abort();
-    turns.interrupt();
+    turns.stop();
     stopSpeech();
     stopWake?.sleep?.();
     controls.cancel();
@@ -235,7 +235,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     if(event==='speaking'){
       review?.abort();
       converseAbort?.abort();
-      turns.interrupt();
+      turns.speaking();
       token++;
       stopSpeech();
       clearTimeout(awake);
@@ -258,6 +258,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     }
     review?.abort();
     token++;
+    turns.hear();
     if(natural() && (event==='spelling'||event.startsWith('spelled '))){
       pointer.beginSpelling();
       browser.reset();
@@ -670,7 +671,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
 
   ipcMain.on('speak-done',e=>{
     if(e.sender!==dock.webContents) return;
-    turns.speaking(false);
+    turns.playback(false);
   });
   ipcMain.on('endpoint',(e,id,action)=>{
     if(e.sender!==dock.webContents || !active?.auto || !active.recording || active.id!==id) return;

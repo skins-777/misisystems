@@ -40,6 +40,7 @@ export async function findLlamaServer(root) {
 export function createLocalBrain({
   endpoint = 'http://127.0.0.1:8080',
   model = 'local-model',
+  aliases = [],
   systemPrompt = '',
   fetchImpl = fetch,
   autoStart = false,
@@ -58,11 +59,18 @@ export function createLocalBrain({
     return fetchImpl(url, { ...options, signal: combined, redirect: 'error' });
   }
 
+  function normalizeModelName(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/\.gguf$/,'')
+      .replace(/[^a-z0-9]+/g, '');
+  }
+
   function modelMatches(served) {
-    const wanted = String(model || '').toLowerCase();
+    const wanted = [model, ...aliases].map(normalizeModelName).filter(Boolean);
     return served.some(name => {
-      const value = String(name || '').toLowerCase();
-      return value === wanted || value.includes(wanted) || wanted.includes(value);
+      const value = normalizeModelName(name);
+      return wanted.some(alias => value === alias || value.includes(alias) || alias.includes(value));
     });
   }
 

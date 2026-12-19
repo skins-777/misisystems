@@ -127,18 +127,25 @@ export function profileDataDir(userData, profile) {
 }
 
 export async function loadCompanionConfig(path) {
-  const empty = { profile: DEFAULT_PROFILE, preset: '', voice: '', persistMemory: false };
+  const empty = { profile: DEFAULT_PROFILE, preset: '', voice: '', persistMemory: {} };
   try {
     const data = JSON.parse(await readFile(path, 'utf8'));
+    const persistMemory = data.persistMemory && typeof data.persistMemory === 'object' && !Array.isArray(data.persistMemory)
+      ? Object.fromEntries(Object.entries(data.persistMemory).map(([id, value]) => [id, value === true]))
+      : {};
     return {
       profile: typeof data.profile === 'string' ? data.profile : DEFAULT_PROFILE,
       preset: typeof data.preset === 'string' ? data.preset : '',
       voice: typeof data.voice === 'string' ? data.voice : '',
-      persistMemory: data.persistMemory === true,
+      persistMemory,
     };
   } catch {
     return empty;
   }
+}
+
+export function profilePersistMemory(saved, profileId) {
+  return saved?.persistMemory?.[profileId] === true;
 }
 
 export async function saveCompanionConfig(path, config) {
@@ -147,7 +154,9 @@ export async function saveCompanionConfig(path, config) {
     profile: config.profile || DEFAULT_PROFILE,
     preset: config.preset || '',
     voice: config.voice || '',
-    persistMemory: config.persistMemory === true,
+    persistMemory: config.persistMemory && typeof config.persistMemory === 'object' && !Array.isArray(config.persistMemory)
+      ? config.persistMemory
+      : {},
   };
   await writeFile(path, JSON.stringify(payload, null, 2) + '\n', 'utf8');
 }
@@ -172,7 +181,8 @@ export async function resolveCompanion(userData, dir = PROFILE_DIR) {
       profile: profile.id,
       preset: preset.id,
       voice: preset.voice.backend,
-      persistMemory: saved.persistMemory === true,
+      persistMemory: saved.persistMemory,
     },
+    persistMemory: profilePersistMemory(saved, profile.id),
   };
 }

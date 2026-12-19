@@ -67,6 +67,67 @@ test('a late answer cannot restore memory after reset', async () => {
   assert.deepEqual(conversation.turns(), []);
 });
 
+test('changing only the voice keeps opted-in Miso history on disk', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miso-keep-'));
+  const companion = await createCompanion({
+    userData: dir,
+    fetchImpl: async () => new Response(JSON.stringify({
+      choices: [{ message: { content: 'Keep this answer.' } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    which: async () => '',
+  });
+  await companion.apply({ persistMemory: true });
+  await companion.converse('Remember the pasta');
+  const before = JSON.parse(await readFile(join(dir, 'miso', 'memory.json'), 'utf8'));
+  assert.equal(before.turns.at(-1).content, 'Keep this answer.');
+  await companion.apply({ voice: 'qwen3' });
+  const after = JSON.parse(await readFile(join(dir, 'miso', 'memory.json'), 'utf8'));
+  assert.equal(after.turns.at(-1).content, 'Keep this answer.');
+  companion.stopServers();
+});
+
+test('memory opt-in stays with the profile that granted it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miso-consent-'));
+  const fetchImpl = async () => new Response(JSON.stringify({
+    choices: [{ message: { content: 'Local reply.' } }],
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const first = await createCompanion({ userData: dir, fetchImpl, which: async () => '' });
+  await first.apply({ persistMemory: true });
+  await first.converse('Miso secret');
+  await first.apply({ profile: 'mochi', preset: '', voice: '' });
+  assert.equal(first.snapshot().persistMemory, false);
+  await first.converse('Mochi question');
+  await assert.rejects(() => readFile(join(dir, 'mochi', 'memory.json'), 'utf8'));
+  await first.apply({ profile: 'miso', preset: '', voice: '' });
+  assert.equal(first.snapshot().persistMemory, true);
+  first.stopServers();
+
+  const relaunched = await createCompanion({ userData: dir, fetchImpl, which: async () => '' });
+  assert.equal(relaunched.snapshot().profile, 'miso');
+  assert.equal(relaunched.snapshot().persistMemory, true);
+  assert.equal(relaunched.followUpActive(), true);
+  await relaunched.apply({ profile: 'mochi', preset: '', voice: '' });
+  assert.equal(relaunched.snapshot().persistMemory, false);
+  relaunched.stopServers();
+});
+
+test('explicit clear reports a real deletion failure', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miso-clear-fail-'));
+  const memoryPath = join(dir, 'memory.json');
+  const conversation = createConversation({
+    persist: true,
+    memoryPath,
+    brain: brain('Saved.'),
+    unlinkFile: async () => {
+      const error = new Error('EACCES');
+      error.code = 'EACCES';
+      throw error;
+    },
+  });
+  await conversation.answer('Keep until clear');
+  await assert.rejects(() => conversation.reset({ disk: true }), /EACCES|clear|delet/i);
+});
+
 test('Miso and Mochi keep separate session memory', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'miso-iso-'));
   const companion = await createCompanion({

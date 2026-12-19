@@ -59,6 +59,57 @@ test('local brain stays calm when llama-server is offline', async () => {
   assert.equal(await conversation.answer('hello there'), BRAIN_OFFLINE);
 });
 
+test('installed GGUF filenames and the documented fallback count as the selected model', async () => {
+  async function healthFor(model, served, aliases = []) {
+    const server = createServer((req, res) => {
+      if (req.url === '/health') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"status":"ok"}');
+        return;
+      }
+      if (req.url === '/v1/models') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: served }] }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    const port = await listen(server);
+    try {
+      const brain = createLocalBrain({
+        endpoint: `http://127.0.0.1:${port}`,
+        model,
+        aliases,
+      });
+      return await brain.health();
+    } finally {
+      server.close();
+    }
+  }
+
+  assert.equal((await healthFor('MolmoWeb2-4B', 'allenai_molmoweb2_4B-Q4_K_M.gguf', [
+    'allenai_molmoweb2_4B-Q4_K_M.gguf',
+    'Qwen3-VL-4B',
+  ])).ok, true);
+  assert.equal((await healthFor('MolmoWeb2-4B', 'Qwen3-VL-4B', [
+    'allenai_molmoweb2_4B-Q4_K_M.gguf',
+    'Qwen3-VL-4B',
+  ])).ok, true);
+  assert.equal((await healthFor('MolmoWeb2-2B', 'molmoweb2_2B-Q4_K_M.gguf', [
+    'molmoweb2_2B-Q4_K_M.gguf',
+  ])).ok, true);
+  assert.equal((await healthFor('Qwen3-8B', 'Qwen3-8B-Q4_K_M.gguf', [
+    'Qwen3-8B-Q4_K_M.gguf',
+  ])).ok, true);
+  const wrong = await healthFor('MolmoWeb2-4B', 'Qwen3-8B', [
+    'allenai_molmoweb2_4B-Q4_K_M.gguf',
+    'Qwen3-VL-4B',
+  ]);
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.mismatch, true);
+});
+
 test('local brain refuses a non-local endpoint', () => {
   assert.throws(() => createLocalBrain({ endpoint: 'https://example.com' }), /127\.0\.0\.1 or localhost/);
 });
