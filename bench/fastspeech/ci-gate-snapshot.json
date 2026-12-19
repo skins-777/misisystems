@@ -2,5 +2,5 @@
   "count": 16,
   "routed": 7,
   "meanWer": 0.22,
-  "note": "1.0× Vosk CI gate reference on origin/main (not a live re-run). Matches ci-baseline.json floors. Update when a labeled loop PR improves routing on purpose."
+  "note": "1.0× Vosk CI gate reference on origin/main (not a live re-run). Matches ci-baseline.json floors. Update only with a reviewed decoder improvement and full matrix as described in IMPROVE.md."
 }
