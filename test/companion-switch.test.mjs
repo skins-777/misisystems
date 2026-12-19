@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCompanion } from '../src/companion.mjs';
@@ -90,6 +91,42 @@ test('choosing Qwen3 after Pocket sends speech to the Qwen3 port, not 8000', asy
   const spoken = await voice.speak('Switch voices');
   assert.equal(spoken.fallback, false);
   assert.deepEqual(destinations, ['http://127.0.0.1:8100/v1/audio/speech']);
+});
+
+test('an exited llama-server can be started again on the next ask', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-llama-root-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-llama-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), '');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), '');
+  let spawns = 0;
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: () => {
+      spawns += 1;
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {
+        child.killed = true;
+        child.emit('exit', 1);
+      };
+      queueMicrotask(() => child.emit('exit', 1));
+      return child;
+    },
+  });
+  try {
+    const first = await companion.converse('what is the weather');
+    assert.match(first, /local brain is not running/i);
+    assert.equal(spawns, 1);
+    const second = await companion.converse('what is the weather');
+    assert.match(second, /local brain is not running/i);
+    assert.equal(spawns, 2);
+  } finally {
+    companion.stopServers();
+  }
 });
 
 test('preset changes and missing voices keep the matching local destination', async () => {

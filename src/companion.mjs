@@ -18,6 +18,22 @@ export async function createCompanion({
   let llamaChild = null;
   let switchMessage = '';
 
+  function childAlive(child) {
+    return Boolean(child) && child.exitCode == null && child.killed !== true;
+  }
+
+  function rememberLlamaChild(child) {
+    llamaChild = child;
+    if (!child) return null;
+    const clear = () => {
+      if (llamaChild === child) llamaChild = null;
+    };
+    child.once?.('exit', clear);
+    child.once?.('error', clear);
+    if (!childAlive(child)) clear();
+    return llamaChild;
+  }
+
   async function rebuild() {
     const { profile, preset, dataDir, saved } = state;
     brain = createLocalBrain({
@@ -28,17 +44,17 @@ export async function createCompanion({
       fetchImpl,
       autoStart: preset.brain.autoStart,
       startServer: async () => {
-        if (llamaChild) return llamaChild;
+        if (childAlive(llamaChild)) return llamaChild;
+        llamaChild = null;
         const binary = await findLlamaServer(root);
         const modelPath = preset.brain.gguf ? join(root || '', 'out', 'llama', 'models', preset.brain.gguf) : '';
         if (!binary || !modelPath) return null;
-        llamaChild = spawnLlamaServer({
+        return rememberLlamaChild(spawnLlamaServer({
           binary,
           modelPath,
           ngl: preset.brain.ngl,
           ...(spawnImpl ? { spawnImpl } : {}),
-        });
-        return llamaChild;
+        }));
       },
     });
     voice = createLocalVoice({
