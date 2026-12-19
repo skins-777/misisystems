@@ -42,7 +42,11 @@ export function createAskSession({
     return held;
   }
 
-  function playback() {
+  function playback(on = true) {
+    if (!on) {
+      life.playback(false);
+      return playing;
+    }
     held = held || life.token() || life.hear();
     life.infer(held);
     playing = ++playId;

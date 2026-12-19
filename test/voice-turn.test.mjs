@@ -121,6 +121,38 @@ test('interrupt mid-reply produces a single idle transition after the new turn',
   session.stop();
 });
 
+test('ask stop path does not re-register Escape after sleep', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { createAskSession } = await import('../src/ask-session.mjs');
+  const events = [];
+  const session = createAskSession({
+    idleMs: 15000,
+    inferMs: 45000,
+    speakMs: 32000,
+    onIdle: () => events.push('idle'),
+    onSpeakStart: () => events.push('register'),
+    onSpeakEnd: () => events.push('unregister'),
+  });
+  function stopSpeech() { session.playback(false); }
+  function sleep() { session.stop(); stopSpeech(); }
+
+  session.hear();
+  session.infer();
+  session.fallback();
+  sleep();
+  t.mock.timers.tick(15000);
+  assert.deepEqual(events, []);
+
+  session.hear();
+  session.infer();
+  const play = session.playback();
+  sleep();
+  assert.equal(session.playbackDone(play), false);
+  t.mock.timers.tick(15000);
+  assert.deepEqual(events, ['register', 'unregister']);
+  session.stop();
+});
+
 test('playback finish releases the Escape cancel hook', () => {
   const events = [];
   const guard = createTurnGuard({
