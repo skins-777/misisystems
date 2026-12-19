@@ -129,6 +129,108 @@ test('an exited llama-server can be started again on the next ask', async () => 
   }
 });
 
+test('a llama-server spawn error can be retried on the next ask', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-llama-error-root-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-llama-error-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), '');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), '');
+  let spawns = 0;
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: () => {
+      spawns += 1;
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {};
+      queueMicrotask(() => child.emit('error', new Error('spawn failed')));
+      return child;
+    },
+  });
+  try {
+    const first = await companion.converse('what is the weather');
+    assert.match(first, /local brain is not running/i);
+    assert.equal(spawns, 1);
+    const second = await companion.converse('what is the weather');
+    assert.match(second, /local brain is not running/i);
+    assert.equal(spawns, 2);
+  } finally {
+    companion.stopServers();
+  }
+});
+
+test('a thrown llama-server spawn can be retried on the next ask', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-llama-throw-root-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-llama-throw-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), '');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), '');
+  let spawns = 0;
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: () => {
+      spawns += 1;
+      throw new Error('spawn failed');
+    },
+  });
+  try {
+    const first = await companion.converse('what is the weather');
+    assert.match(first, /local brain is not running/i);
+    assert.equal(spawns, 1);
+    const second = await companion.converse('what is the weather');
+    assert.match(second, /local brain is not running/i);
+    assert.equal(spawns, 2);
+  } finally {
+    companion.stopServers();
+  }
+});
+
+test('a late exit from the old llama-server cannot clear its replacement', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-llama-late-root-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-llama-late-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), '');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), '');
+  const children = [];
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: () => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {
+        child.killed = true;
+      };
+      children.push(child);
+      return child;
+    },
+  });
+  try {
+    const first = await companion.converse('what is the weather');
+    assert.match(first, /local brain is not running/i);
+    assert.equal(children.length, 1);
+    children[0].exitCode = 1;
+    children[0].emit('exit', 1);
+    const second = await companion.converse('what is the weather');
+    assert.match(second, /local brain is not running/i);
+    assert.equal(children.length, 2);
+    children[0].emit('exit', 1);
+    const third = await companion.converse('what is the weather');
+    assert.match(third, /local brain is not running/i);
+    assert.equal(children.length, 2);
+  } finally {
+    companion.stopServers();
+  }
+});
+
 test('preset changes and missing voices keep the matching local destination', async () => {
   const miso = await loadProfile('miso');
   const haru = resolvePreset(miso, 'haru-molmo2b');
