@@ -24,3 +24,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Test installer reruns with the prior installation present, especially when a later run adds optional components.
 - Verify the actual installed bytes and mock requests, and keep installer tests independent of real model files.
 - Pass `-3` only to the Windows `py` launcher. A PATH with `python` and no `py` or `uv` must still install Pocket TTS.
+- A PATH-isolated fixture must supply every external program it uses. Test the installer's handling of native failure as well as its arguments.

@@ -6,10 +6,13 @@ $uv=Get-Command uv -ErrorAction SilentlyContinue
 $py= if(Get-Command py -ErrorAction SilentlyContinue){'py'}elseif(Get-Command python -ErrorAction SilentlyContinue){'python'}else{$null}
 if($uv){
   uv tool install pocket-tts
+  if($LASTEXITCODE){throw 'Pocket TTS install failed'}
 }elseif($py -eq 'py'){
   & py -3 -m pip install --user pocket-tts
+  if($LASTEXITCODE){throw 'Pocket TTS install failed'}
 }elseif($py){
   & python -m pip install --user pocket-tts
+  if($LASTEXITCODE){throw 'Pocket TTS install failed'}
 }else{
   throw 'Install Python 3 or uv, then rerun ./scripts/install-pocket-tts.ps1'
 }
