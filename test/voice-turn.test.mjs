@@ -74,6 +74,53 @@ test('ask lifecycle keeps one captured turn across inference, playback and the i
   life.stop();
 });
 
+test('one idle owner holds a 16s inference and 16s playback, then idles once', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { createAskSession } = await import('../src/ask-session.mjs');
+  const events = [];
+  const session = createAskSession({
+    idleMs: 15000,
+    inferMs: 45000,
+    speakMs: 32000,
+    playMs: 45000,
+    onIdle: () => events.push('idle'),
+    onSpeakStart: () => events.push('escape-on'),
+    onSpeakEnd: () => events.push('escape-off'),
+  });
+  session.hear();
+  session.infer();
+  t.mock.timers.tick(16000);
+  assert.deepEqual(events, []);
+  const play = session.playback();
+  t.mock.timers.tick(16000);
+  assert.equal(events.includes('idle'), false);
+  session.playbackDone(play);
+  t.mock.timers.tick(15000);
+  assert.deepEqual(events.filter(item => item === 'idle'), ['idle']);
+  session.stop();
+});
+
+test('interrupt mid-reply produces a single idle transition after the new turn', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { createAskSession } = await import('../src/ask-session.mjs');
+  const events = [];
+  const session = createAskSession({
+    idleMs: 15000,
+    inferMs: 45000,
+    speakMs: 32000,
+    playMs: 45000,
+    onIdle: () => events.push('idle'),
+  });
+  session.hear();
+  session.infer();
+  const play = session.playback();
+  session.interrupt();
+  session.playbackDone(play);
+  t.mock.timers.tick(32000);
+  assert.deepEqual(events.filter(item => item === 'idle'), ['idle']);
+  session.stop();
+});
+
 test('playback finish releases the Escape cancel hook', () => {
   const events = [];
   const guard = createTurnGuard({

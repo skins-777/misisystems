@@ -42,6 +42,10 @@ export function createTurnGuard({
     }
   }
 
+  function wait(ms) {
+    arm(ms);
+  }
+
   function hold(id) {
     if (id !== token) return;
     arm(inferMs);
@@ -67,6 +71,7 @@ export function createTurnGuard({
   return {
     begin,
     interrupt,
+    wait,
     hold,
     release,
     speaking: setSpeaking,

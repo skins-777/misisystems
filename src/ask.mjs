@@ -23,7 +23,7 @@ import { buildAsk, native, snapshot, listenForWake } from './ask-windows.mjs';
 import { AskError, explain } from './vision.mjs';
 import { createCompanion } from './companion.mjs';
 import { openQuestionWanted } from './conversation.mjs';
-import { createAskLifecycle } from './ask-lifecycle.mjs';
+import { createAskSession } from './ask-session.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
@@ -44,10 +44,11 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   let active, settings, configured=false, ready=false, serial=0;
   const companion=test?.companion ?? await createCompanion({userData:app.getPath('userData')});
   let speakTurn=0, escapeSpeak=false, converseAbort=null;
-  const turns=createAskLifecycle({
+  const turns=createAskSession({
     idleMs:15000,
     inferMs:45000,
     speakMs:32000,
+    playMs:45000,
     onIdle:()=>sleep(true),
     onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=globalShortcut.register('Escape',stopSpeech); },
     onSpeakEnd:()=>{ if(escapeSpeak){ globalShortcut.unregister('Escape'); escapeSpeak=false; } },
@@ -65,10 +66,15 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
     try{
       const result=await companion.speak(text);
-      if(turn!==speakTurn || dock.isDestroyed() || result?.fallback || !result?.bytes) return;
-      turns.playback(true);
-      dock.webContents.send('voice',{command:'speak',id:{bytes:result.bytes,mime:result.mime||'audio/wav'}});
-    }catch{}
+      if(turn!==speakTurn || dock.isDestroyed() || result?.fallback || !result?.bytes){
+        if(turn===speakTurn) turns.fallback();
+        return;
+      }
+      const play=turns.playback();
+      dock.webContents.send('voice',{command:'speak',id:{play,bytes:result.bytes,mime:result.mime||'audio/wav'}});
+    }catch{
+      if(turn===speakTurn) turns.fallback();
+    }
   }
   const send = (command,id) => {
     dock.webContents.send('voice',{command,id});
@@ -154,7 +160,6 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       reply=error?.message;
     }
     if(!turns.current(held)) return;
-    turns.release(held);
     if(!awake || token!==turn || settings || active || blocked() || signal.aborted) return;
     send('feedback',reply);
   }
@@ -193,8 +198,9 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   }
   function extend(){
     clearTimeout(awake);
-    awake=setTimeout(()=>sleep(true),natural()?15000:8000);
-    if(turns.token()) turns.release(turns.token());
+    awake=true;
+    turns.setIdleMs(natural()?15000:8000);
+    turns.hear();
     pointer.refresh();
     dialogue.refresh();
   }
@@ -239,7 +245,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       token++;
       stopSpeech();
       clearTimeout(awake);
-      awake=setTimeout(()=>sleep(true),32000);
+      awake=true;
       send('transcript','Listening…');
       return;
     }
@@ -669,9 +675,9 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     } catch { return {error:'Could not update the local profile.'}; }
   });
 
-  ipcMain.on('speak-done',e=>{
+  ipcMain.on('speak-done',(e,play)=>{
     if(e.sender!==dock.webContents) return;
-    turns.playback(false);
+    turns.playbackDone(play);
   });
   ipcMain.on('endpoint',(e,id,action)=>{
     if(e.sender!==dock.webContents || !active?.auto || !active.recording || active.id!==id) return;

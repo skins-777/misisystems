@@ -9,57 +9,51 @@ export function createAskLifecycle({
   onSpeakEnd,
 } = {}) {
   const guard = createTurnGuard({ idleMs, inferMs, onIdle, onSpeakStart, onSpeakEnd });
-  let awake = null;
 
-  function clearAwake() {
-    clearTimeout(awake);
-    awake = null;
-  }
-
-  function armAwake(ms) {
-    clearAwake();
-    awake = setTimeout(() => {
-      awake = null;
-      onIdle?.();
-    }, ms);
+  function setIdleMs(ms) {
+    idleMs = ms;
   }
 
   function hear() {
     const turn = guard.begin();
-    armAwake(idleMs);
+    guard.wait(idleMs);
     return turn.token;
   }
 
   function speaking() {
     guard.interrupt();
-    armAwake(speakMs);
+    guard.wait(speakMs);
   }
 
   function infer(token) {
     guard.hold(token);
-    armAwake(inferMs);
   }
 
   function release(token) {
+    if (!guard.current(token)) return;
     guard.release(token);
-    armAwake(idleMs);
+    guard.wait(idleMs);
   }
 
   function interrupt() {
     guard.interrupt();
-    clearAwake();
   }
 
   function playback(on = true) {
+    if (on) {
+      const token = guard.token();
+      if (token) guard.hold(token);
+    }
     guard.speaking(on);
   }
 
   function stop() {
+    guard.interrupt();
     guard.stop();
-    clearAwake();
   }
 
   return {
+    setIdleMs,
     hear,
     speaking,
     infer,

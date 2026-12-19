@@ -16,7 +16,7 @@ function playSpoken(job){
   audio.onended=audio.onerror=()=>{
     URL.revokeObjectURL(url);
     if(spoken===audio) spoken=null;
-    window.miso.speakDone?.();
+    window.miso.speakDone?.(job.play);
   };
   audio.play().catch(()=>{});
 }
