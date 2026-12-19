@@ -5,9 +5,10 @@ import {desktopActions} from '../src/desktop-actions.mjs';
 import {requestBody,siteRequest,siteSuggestion} from '../src/navigation.mjs';
 import {browserDialogue} from '../src/browser-dialogue.mjs';
 
-test('miso is not the assistant wake prefix',()=>{
-  assert.equal(requestBody('hey miso open chrome'),'miso open chrome');
-  assert.equal(requestBody('mee so scroll down'),'mee so scroll down');
+test('miso and mochi wake prefixes strip before desktop commands',()=>{
+  assert.equal(requestBody('hey miso open chrome'),'open chrome');
+  assert.equal(requestBody('mee so scroll down'),'scroll down');
+  assert.equal(requestBody('hey mochi open chrome'),'open chrome');
 });
 
 test('a site and a tab stay together through voice recognition errors',()=>{

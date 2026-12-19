@@ -22,9 +22,9 @@ export async function buildAsk({fixture=false}={}) {
       '/r:System.Web.Extensions.dll','/platform:x64','/out:'+output,...sources],{windowsHide:true,timeout:12000});
 }
 
-export function listenForWake(onEvent,local,vosk=false,natural=false,video=false) {
+export function listenForWake(onEvent,local,vosk=false,natural=false,video=false,wakeName='mochi') {
   const child=spawn(exe,[natural?'natural':vosk?'vosk':local?'local':'wake'],{
-    windowsHide:true,env:{...process.env,MISO_VIDEO_VOICE:video?'1':'0',MISO_SECOND_LISTEN:natural && installed()?'1':'0'}
+    windowsHide:true,env:{...process.env,MISO_VIDEO_VOICE:video?'1':'0',MISO_SECOND_LISTEN:natural && installed()?'1':'0',MISO_WAKE:wakeName||'mochi'}
   });
   child.stdin.on('error',()=>{});
   const lines=createInterface({input:child.stdout});

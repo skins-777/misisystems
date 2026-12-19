@@ -1,0 +1,48 @@
+{
+  "id": "mochi",
+  "displayName": "Mochi",
+  "wakeWord": "Hey Mochi",
+  "wakeName": "mochi",
+  "dataDir": "mochi",
+  "defaultPreset": "qwen-coder",
+  "systemPrompt": "You are Mochi, a patient code tutor and explainer. Walk through ideas in short spoken sentences. Prefer the local Git change and the files the user already opened. Do not invent line numbers. If a question is about the desktop rather than code, answer briefly and stay on this machine.",
+  "voices": ["pocket", "kokoro", "qwen3", "haru", "text"],
+  "presets": {
+    "qwen-coder": {
+      "label": "Pocket TTS (CPU) + Qwen3-8B (GPU)",
+      "brain": {
+        "endpoint": "http://127.0.0.1:8080",
+        "model": "Qwen3-8B",
+        "fallbackModel": "Qwen3-VL-4B",
+        "device": "gpu",
+        "ngl": 99,
+        "gguf": "Qwen3-8B-Q4_K_M.gguf",
+        "hf": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+        "autoStart": true
+      },
+      "voice": {
+        "backend": "pocket",
+        "endpoint": "http://127.0.0.1:8000",
+        "device": "cpu"
+      }
+    },
+    "pocket-molmo4b": {
+      "label": "Pocket TTS (CPU) + MolmoWeb2-4B (GPU)",
+      "brain": {
+        "endpoint": "http://127.0.0.1:8080",
+        "model": "MolmoWeb2-4B",
+        "fallbackModel": "Qwen3-VL-4B",
+        "device": "gpu",
+        "ngl": 99,
+        "gguf": "allenai_molmoweb2_4B-Q4_K_M.gguf",
+        "hf": "bartowski/allenai_molmoweb2_4B-GGUF:Q4_K_M",
+        "autoStart": true
+      },
+      "voice": {
+        "backend": "pocket",
+        "endpoint": "http://127.0.0.1:8000",
+        "device": "cpu"
+      }
+    }
+  }
+}

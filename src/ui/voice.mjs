@@ -1,6 +1,24 @@
 import { speechEnd } from './endpoint.mjs';
-let current, standby=false;
+let current, standby=false, spoken;
 const label=document.querySelector('button span');
+function stopSpoken(){
+  if(!spoken) return;
+  spoken.pause();
+  spoken.src='';
+  spoken=null;
+}
+function playSpoken(job){
+  stopSpoken();
+  if(!job?.bytes) return;
+  const bytes=job.bytes instanceof Uint8Array ? job.bytes : new Uint8Array(job.bytes);
+  const url=URL.createObjectURL(new Blob([bytes],{type:job.mime||'audio/wav'}));
+  const audio=spoken=new Audio(url);
+  audio.onended=audio.onerror=()=>{
+    URL.revokeObjectURL(url);
+    if(spoken===audio) spoken=null;
+  };
+  audio.play().catch(()=>{});
+}
 function status(text) {
   label.textContent=text;
   label.title=text;
@@ -63,6 +81,8 @@ export function voice(mochi) {
     }
     if(command==='greet'){mochi.hop();return;}
     if(command==='paused'){status('Mic paused');return;}
+    if(command==='speak'){ playSpoken(id); return; }
+    if(command==='speak-stop'){ stopSpoken(); return; }
     if(command==='feedback'){status(id); mochi.hop('point'); return;}
     if(command==='land'){ mochi.hop('land'); return; }
     if(Object.hasOwn(responses,command)){
@@ -75,7 +95,7 @@ export function voice(mochi) {
       if(!current && label.textContent.startsWith('Mochi')) status('Mochi');
       return;
     }
-    if(command==='idle') { stop(); mochi.listen(0); status('Mochi'); return; }
+    if(command==='idle') { stop(); stopSpoken(); mochi.listen(0); status('Mochi'); return; }
     if(command==='wake') { status('Listening'); mochi.hop(); return; }
     if(command==='level') { mochi.listen(id); return; }
     if(command==='spin') { status('Spin!'); mochi.spin(); return; }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -35,6 +36,20 @@ static class Vosk {
     static readonly string[] playVerbs={"click on","click","play","open"};
     static readonly string[] alphabet="a b c d e f g h i j k l m n o p q r s t u v w x y z cancel [unk]".Split(' ');
     static Result Read(IntPtr ptr){return json.Deserialize<Result>(Marshal.PtrToStringAnsi(ptr));}
+    static bool MisoWake(){
+        return string.Equals(Environment.GetEnvironmentVariable("MISO_WAKE"),"miso",StringComparison.OrdinalIgnoreCase);
+    }
+    static string[] NaturalWakePhrases(){
+        string name=MisoWake()?"me so":"mo chi";
+        var phrases=new List<string>{
+            "hey "+name, MisoWake()?"hey mee so":"hey mow chee", name, MisoWake()?"mee so":"mow chee",
+            name+" can you open you tube", name+" open you tube",
+            name+" open chrome", name+" can you open chrome", name+" open google chrome", name+" can you open google chrome",
+            name+" open a new tab", name+" can you open a new tab", name+" click the plus sign","[unk]"
+        };
+        phrases.AddRange(playVerbs.SelectMany(verb=>ranks.Select(rank=>name+" "+verb+" the "+rank+" video")));
+        return phrases.ToArray();
+    }
     static string Decode(Result data,bool free=false,bool standby=false) {
         if(free){
             if(data.result==null || data.result.Length==0 || String.IsNullOrWhiteSpace(data.text)) return "";
@@ -45,18 +60,20 @@ static class Vosk {
         }
         if(data.result==null || data.result.Length==0 || data.result.Average(w=>w.conf)<0.74) return "";
         if(standby){
-            string phrase=data.text.Replace("mow chee","mo chi");
-            if(phrase=="hey mo chi" || phrase=="mo chi") return "wake";
+            bool miso=MisoWake();
+            string phrase=data.text.Replace("mow chee","mo chi").Replace("mee so","me so");
+            string name=miso?"me so":"mo chi";
+            if(phrase=="hey "+name || phrase==name) return "wake";
             if(phrase.StartsWith("hey ")) phrase=phrase.Substring(4);
-            if(phrase=="mo chi can you open you tube" || phrase=="mo chi open you tube") return "wake-video";
-            if(phrase.StartsWith("mo chi ")){
-                var request=phrase.Substring(7).Replace("can you ","");
+            if(phrase==name+" can you open you tube" || phrase==name+" open you tube") return "wake-video";
+            if(phrase.StartsWith(name+" ")){
+                var request=phrase.Substring(name.Length+1).Replace("can you ","");
                 if(request=="open a new tab" || request=="click the plus sign") return "pick "+request;
                 if(playVerbs.Any(verb=>ranks.Any(rank=>request==verb+" the "+rank+" video")))
                     return "pick "+request;
             }
-            if(phrase=="mo chi open chrome" || phrase=="mo chi can you open chrome" ||
-               phrase=="mo chi open google chrome" || phrase=="mo chi can you open google chrome") return "wake-chrome";
+            if(phrase==name+" open chrome" || phrase==name+" can you open chrome" ||
+               phrase==name+" open google chrome" || phrase==name+" can you open google chrome") return "wake-chrome";
             return "";
         }
         return Commands.Action(data.text);
@@ -199,14 +216,11 @@ static class Vosk {
         IntPtr model=vosk_model_new("vosk-model-small-en-us-0.15");
         if(model==IntPtr.Zero) return 1;
         // Small English has no reliable spelling for Mochi. Include phonetic aliases.
-        var phrases=Commands.Map.Keys.Where(k=>!k.Contains("mochi")).Concat(new[]{"[unk]"}).ToArray();
+        var phrases=Commands.Map.Keys.Where(k=>!k.Contains("mochi") && !k.Contains("miso")).Concat(new[]{"[unk]"}).ToArray();
         bool standby=args[0]=="standby";
         bool spelling=args[0]=="letters";
         bool natural=args[0]=="natural" || standby;
-        if(natural) phrases=new[]{"hey mo chi","hey mow chee","mo chi","mow chee","mo chi can you open you tube","mo chi open you tube",
-            "mo chi open chrome","mo chi can you open chrome","mo chi open google chrome","mo chi can you open google chrome",
-            "mo chi open a new tab","mo chi can you open a new tab","mo chi click the plus sign","[unk]"}
-            .Concat(playVerbs.SelectMany(verb=>ranks.Select(rank=>"mo chi "+verb+" the "+rank+" video"))).ToArray();
+        if(natural) phrases=NaturalWakePhrases();
         IntPtr rec=vosk_recognizer_new_grm(model,16000,json.Serialize(spelling?alphabet:phrases));
         IntPtr letters=natural && args.Length==1?vosk_recognizer_new_grm(model,16000,json.Serialize(alphabet)):IntPtr.Zero;
         IntPtr open=natural ? vosk_recognizer_new(model,16000) : IntPtr.Zero;

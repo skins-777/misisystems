@@ -7,6 +7,22 @@
 <small>✦　MISO SYSTEMS</small>
 <button id="done" type="button" disabled>Done</button>
 <h1>Ask Mochi</h1>
+<label for="profile">Companion profile</label>
+<select id="profile" disabled>
+  <option value="miso">Miso · everyday companion</option>
+  <option value="mochi">Mochi · code tutor</option>
+</select>
+<label for="preset">Local brain and voice preset</label>
+<select id="preset" disabled></select>
+<label for="voice">Spoken voice</label>
+<select id="voice" disabled>
+  <option value="pocket">Pocket TTS · CPU</option>
+  <option value="kokoro">Kokoro-82M · CPU</option>
+  <option value="qwen3">Qwen3-TTS / Libra-TTS</option>
+  <option value="haru">Haru-4B · speech.cpp</option>
+  <option value="text">Text only</option>
+</select>
+<p id="local">Local brain and voice stay on 127.0.0.1. If a server is not running, replies stay on screen.</p>
 <label for="wake">“Hey Mochi”</label>
 <select id="wake" disabled>
   <option value="off">Off</option>

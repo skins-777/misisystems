@@ -62,8 +62,9 @@ class Ask {
     }
     static int Wake(bool test,bool local,string[] args) {
         using(var engine=new SpeechRecognitionEngine(new System.Globalization.CultureInfo("en-US"))) {
-            var phrases=new Choices("hey mochi","hey mow chee");
-            if(local) foreach(string key in Commands.Map.Keys) if(key!="hey mochi" && key!="hey mow chee") phrases.Add(key);
+            bool miso=string.Equals(Environment.GetEnvironmentVariable("MISO_WAKE"),"miso",StringComparison.OrdinalIgnoreCase);
+            var phrases=miso ? new Choices("hey miso","hey me so") : new Choices("hey mochi","hey mow chee");
+            if(local) foreach(string key in Commands.Map.Keys) if(key!="hey mochi" && key!="hey mow chee" && key!="hey miso" && key!="hey me so") phrases.Add(key);
             var grammar=new GrammarBuilder(phrases);
             grammar.Culture=engine.RecognizerInfo.Culture;
             engine.LoadGrammar(new Grammar(grammar));
@@ -79,7 +80,7 @@ class Ask {
                 return 0;
             }
             if(test) {
-                if(engine.EmulateRecognize("hey mochi")==null || engine.EmulateRecognize("open settings")!=null) return 1;
+                if(engine.EmulateRecognize(miso?"hey miso":"hey mochi")==null || engine.EmulateRecognize("open settings")!=null) return 1;
                 foreach(string word in new[]{"jump","spin","go to sleep"})
                     if(Commands.Action(engine.EmulateRecognize(word).Text)!=Commands.Action(word)) return 1;
                 Console.Write("ok");
