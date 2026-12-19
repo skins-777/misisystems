@@ -7,3 +7,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Switch Miso → Mochi → Miso in one running session. Check the model actually serving requests and the voice endpoint, along with the labels.
 - Test memory with synthetic text. Check opt-in, profile isolation and reopening after a reset, including a reply that finishes late.
 - Interrupt an answer mid-request and simulate a slow one. A cancelled turn must stay silent and a valid pending reply must survive the idle timeout.
+- Test profile-specific actions during a delayed switch as well as after it finishes. Clear and Remember must carry the confirmed profile ID, stay disabled until that snapshot is shown, and leave the other profile’s history and consent untouched.

@@ -10,6 +10,7 @@ export async function createCompanion({
   spawnImpl,
   which,
   root,
+  saveConfig = saveCompanionConfig,
 } = {}) {
   let state = await resolveCompanion(userData);
   let brain;
@@ -17,6 +18,19 @@ export async function createCompanion({
   let conversation;
   let llamaChild = null;
   let switchMessage = '';
+  let pending = 0;
+  let queue = Promise.resolve();
+
+  function stale(message = 'The companion profile changed. Try that again.') {
+    const error = new Error(message);
+    error.stale = true;
+    return error;
+  }
+
+  function assertMemoryTarget(expectedProfile) {
+    if (pending) throw stale('The companion profile is still switching.');
+    if (expectedProfile && expectedProfile !== state.profile.id) throw stale();
+  }
 
   function childAlive(child) {
     return Boolean(child) && child.exitCode == null && child.killed !== true;
@@ -96,7 +110,7 @@ export async function createCompanion({
 
   await rebuild();
 
-  async function apply(next = {}) {
+  async function applyNow(next = {}) {
     const profile = typeof next.profile === 'string' && next.profile ? next.profile : state.saved.profile;
     const profileChanged = profile !== state.saved.profile;
     const preset = profileChanged
@@ -107,8 +121,11 @@ export async function createCompanion({
       ? (typeof next.voice === 'string' ? next.voice : '')
       : (Object.hasOwn(next, 'voice') ? String(next.voice || '') : state.saved.voice);
     const persistMemory = { ...(state.saved.persistMemory || {}) };
-    if (Object.hasOwn(next, 'persistMemory')) persistMemory[state.saved.profile] = next.persistMemory === true;
-    await saveCompanionConfig(state.configPath, { profile, preset, voice: nextVoice, persistMemory });
+    if (Object.hasOwn(next, 'persistMemory')) {
+      if (next.expectedProfile && next.expectedProfile !== state.saved.profile) throw stale();
+      persistMemory[state.saved.profile] = next.persistMemory === true;
+    }
+    await saveConfig(state.configPath, { profile, preset, voice: nextVoice, persistMemory });
     if (profileChanged || presetChanged) {
       if (llamaChild) {
         llamaChild.kill?.();
@@ -121,6 +138,26 @@ export async function createCompanion({
     // Keep opted-in history on disk. Only an explicit clear deletes it.
     await rebuild();
     return snapshot();
+  }
+
+  async function apply(next = {}) {
+    if (Object.hasOwn(next, 'persistMemory')) assertMemoryTarget(next.expectedProfile);
+    pending += 1;
+    const run = queue.then(async () => {
+      try {
+        return await applyNow(next);
+      } finally {
+        pending -= 1;
+      }
+    });
+    queue = run.then(() => {}, () => {});
+    return run;
+  }
+
+  async function resetConversation(options) {
+    const opts = options ?? { disk: true };
+    if (opts.disk) assertMemoryTarget(opts.profile);
+    return conversation.reset(opts);
   }
 
   function snapshot() {
@@ -155,7 +192,7 @@ export async function createCompanion({
     },
     converse: (text, options) => conversation.answer(text, options),
     followUpActive: () => conversation.active(),
-    resetConversation: (options) => conversation.reset(options ?? { disk: true }),
+    resetConversation,
     speak: (text, options) => voice.speak(text, options),
     cancelSpeech: () => voice.cancel(),
     wakeName: () => state.profile.wakeName,

@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('miso', {
   windows: process.platform === 'win32',
   key:(command,key,wake)=>ipcRenderer.invoke('key',command,key,wake),
-  companion:(command,value)=>ipcRenderer.invoke('companion',command,value),
+  companion:(command,value,profile)=>ipcRenderer.invoke('companion',command,value,profile),
   speakDone:play=>ipcRenderer.send('speak-done',play),
   onVoice:callback=>ipcRenderer.on('voice',(_,job)=>callback(job)),
   recorded:(id,bytes)=>ipcRenderer.send('recorded',id,bytes),

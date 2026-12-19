@@ -6,12 +6,17 @@ const voice=document.querySelector('#voice');
 const memory=document.querySelector('#memory');
 const forget=document.querySelector('#forget');
 let mode='off';
+let confirmed=null;
 const [save,remove]=document.querySelectorAll('form button');
 const done=document.querySelector('#done');
 done.onclick=()=>window.close();
 window.addEventListener('keydown',e=>{if(e.key==='Escape')window.close();});
+function setCompanionBusy(busy){
+  done.disabled=save.disabled=remove.disabled=wake.disabled=profile.disabled=preset.disabled=voice.disabled=memory.disabled=forget.disabled=busy;
+}
 function fillCompanion(state){
   if(!state || state.error) return;
+  confirmed=state;
   if(state.profiles?.length){
     profile.replaceChildren(...state.profiles.map(item=>{
       const option=document.createElement('option');
@@ -36,11 +41,15 @@ function fillCompanion(state){
   document.querySelector('#local').textContent=state.switchMessage || (state.displayName+' talks through a local brain and voice on 127.0.0.1. Desktop commands stay instant. If llama-server or the voice engine is not running, the reply stays on screen.');
 }
 async function updateCompanion(command,value){
-  done.disabled=save.disabled=remove.disabled=wake.disabled=profile.disabled=preset.disabled=voice.disabled=true;
-  const state=await window.miso.companion(command,value);
-  done.disabled=save.disabled=remove.disabled=wake.disabled=profile.disabled=preset.disabled=voice.disabled=false;
-  if(state?.error) document.querySelector('#local').textContent=state.error;
-  else fillCompanion(state);
+  setCompanionBusy(true);
+  const state=await window.miso.companion(command,value,confirmed?.profile);
+  setCompanionBusy(false);
+  if(state?.error){
+    if(confirmed) fillCompanion(confirmed);
+    document.querySelector('#local').textContent=state.error;
+    return;
+  }
+  fillCompanion(state);
 }
 async function update(command) {
   done.disabled=save.disabled=remove.disabled=wake.disabled=profile.disabled=preset.disabled=voice.disabled=true;

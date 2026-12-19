@@ -652,19 +652,22 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       return {configured,mode};
     } catch { return {error:'Couldn’t access Windows Credential Manager.'}; }
   });
-  ipcMain.handle('companion',async(e,cmd,value)=>{
+  ipcMain.handle('companion',async(e,cmd,value,profileId)=>{
     if(!settings || e.sender!==settings.webContents) return;
     try {
       if(cmd==='status') return companion.snapshot();
       if(test) return {error:'Test mode'};
       if(cmd==='profile' || cmd==='preset' || cmd==='voice' || cmd==='memory' || cmd==='reset-memory'){
+        if((cmd==='memory' || cmd==='reset-memory') && String(profileId||'')!==companion.snapshot().profile){
+          return {...companion.snapshot(), error:'The companion profile changed. Try that again.'};
+        }
         if(cmd==='reset-memory'){
-          await companion.resetConversation({disk:true});
+          await companion.resetConversation({disk:true,profile:String(profileId||'')});
           return companion.snapshot();
         }
         const next=cmd==='profile' ? {profile:String(value||''),preset:'',voice:''}
           : cmd==='preset' ? {preset:String(value||''),voice:''}
-          : cmd==='memory' ? {persistMemory:value===true || value==='true'}
+          : cmd==='memory' ? {persistMemory:value===true || value==='true',expectedProfile:String(profileId||'')}
           : {voice:String(value||'')};
         const snap=await companion.apply(next);
         pause();
