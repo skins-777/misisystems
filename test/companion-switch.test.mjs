@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createCompanion } from '../src/companion.mjs';
 import { resolvePreset, loadProfile } from '../src/profiles.mjs';
 import { createLocalVoice } from '../src/local-voice.mjs';
@@ -228,6 +229,79 @@ test('a late exit from the old llama-server cannot clear its replacement', async
     assert.equal(children.length, 2);
   } finally {
     companion.stopServers();
+  }
+});
+
+test('default startup resolves the llama binary and GGUF from the app directory', async () => {
+  const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const binary = join(appRoot, 'out', 'llama', 'llama-server');
+  const model = join(appRoot, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf');
+  const launchDir = await mkdtemp(join(tmpdir(), 'miso-launch-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-default-root-'));
+  const previous = process.cwd();
+  const spawned = [];
+  await mkdir(join(appRoot, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(binary, '');
+  await writeFile(model, '');
+  process.chdir(launchDir);
+  const companion = await createCompanion({
+    userData: dir,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: (command, args) => {
+      spawned.push({ command, model: args[args.indexOf('-m') + 1] });
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {};
+      return child;
+    },
+  });
+  try {
+    await companion.converse('what is the weather');
+    assert.equal(spawned.length, 1);
+    assert.equal(resolve(spawned[0].command), binary);
+    assert.equal(resolve(spawned[0].model), model);
+    assert.equal(dirname(resolve(spawned[0].command)), join(appRoot, 'out', 'llama'));
+    assert.equal(resolve(spawned[0].model).startsWith(appRoot), true);
+  } finally {
+    companion.stopServers();
+    process.chdir(previous);
+    await rm(binary, { force: true });
+    await rm(model, { force: true });
+  }
+});
+
+test('an explicit companion root still overrides the app directory', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-explicit-root-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-explicit-data-'));
+  const launchDir = await mkdtemp(join(tmpdir(), 'miso-explicit-launch-'));
+  const previous = process.cwd();
+  const spawned = [];
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), '');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), '');
+  process.chdir(launchDir);
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: (command, args) => {
+      spawned.push({ command, model: args[args.indexOf('-m') + 1] });
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {};
+      return child;
+    },
+  });
+  try {
+    await companion.converse('what is the weather');
+    assert.equal(spawned.length, 1);
+    assert.equal(resolve(spawned[0].command), join(root, 'out', 'llama', 'llama-server'));
+    assert.equal(resolve(spawned[0].model), join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'));
+  } finally {
+    companion.stopServers();
+    process.chdir(previous);
   }
 });
 

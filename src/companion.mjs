@@ -12,6 +12,7 @@ export async function createCompanion({
   root,
   saveConfig = saveCompanionConfig,
 } = {}) {
+  root = root || join(import.meta.dirname, '..');
   let state = await resolveCompanion(userData);
   let brain;
   let voice;
@@ -61,7 +62,7 @@ export async function createCompanion({
         if (childAlive(llamaChild)) return llamaChild;
         llamaChild = null;
         const binary = await findLlamaServer(root);
-        const modelPath = preset.brain.gguf ? join(root || '', 'out', 'llama', 'models', preset.brain.gguf) : '';
+        const modelPath = preset.brain.gguf ? join(root, 'out', 'llama', 'models', preset.brain.gguf) : '';
         if (!binary || !modelPath) return null;
         return rememberLlamaChild(spawnLlamaServer({
           binary,

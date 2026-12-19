@@ -13,3 +13,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Hold the Windows recognizer through a slow reply that crosses 15 seconds. Interruption should still work while the answer plays, the normal deadline should return when speech finishes, and sleep or a crash bound must end listening.
 - Clear saved conversation while a history write is still pending. Reopening must not restore the deleted turns.
 - Speech onset must keep the native 32 second turn deadline. Stopping playback for a new utterance should not shrink that window back to 15 seconds.
+- Launch from a shortcut whose working directory is not the app folder. The llama binary and selected GGUF must still resolve under the same app directory.
