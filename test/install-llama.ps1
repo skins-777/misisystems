@@ -19,15 +19,12 @@ function Write-FixtureFile([string]$Path, [string]$Contents) {
   Set-Content -LiteralPath $Path -Value $Contents -NoNewline
 }
 
+function Get-DownloadCount([string]$LogPath, [string]$Pattern) {
+  @(Get-Content -LiteralPath $LogPath | Where-Object { $_ -match $Pattern }).Count
+}
+
 function Invoke-InstallerCase([string]$Layout) {
   $root = Join-Path ([IO.Path]::GetTempPath()) ("miso-install-llama-" + [guid]::NewGuid().ToString())
-  $realLlama = Join-Path $repo 'out/llama'
-  $realBefore = @{}
-  if (Test-Path -LiteralPath $realLlama) {
-    Get-ChildItem -LiteralPath $realLlama -Recurse -File | ForEach-Object {
-      $realBefore[$_.FullName] = Get-Sha256 $_.FullName
-    }
-  }
 
   try {
     $scripts = Join-Path $root 'scripts'
@@ -64,19 +61,24 @@ function Invoke-InstallerCase([string]$Layout) {
 
     Write-FixtureFile (Join-Path $installDir 'llama-server.exe') "OLD-SERVER-$Layout"
     Write-FixtureFile (Join-Path $installDir 'ggml.dll') "OLD-DLL-$Layout"
-    $weights = Join-Path $modelsDir 'allenai_molmoweb2_4B-Q4_K_M.gguf'
-    Write-FixtureFile $weights "KEEP-WEIGHTS-$Layout"
-    $weightsHash = Get-Sha256 $weights
+    $otherWeights = Join-Path $modelsDir 'molmoweb2_2B-Q4_K_M.gguf'
+    $requestedWeights = Join-Path $modelsDir 'allenai_molmoweb2_4B-Q4_K_M.gguf'
+    Write-FixtureFile $otherWeights "KEEP-OTHER-WEIGHTS-$Layout"
+    $otherHash = Get-Sha256 $otherWeights
+    if (Test-Path -LiteralPath $requestedWeights) {
+      throw "Fixture unexpectedly already has the requested model for $Layout"
+    }
 
     $downloadLog = Join-Path $root 'downloads.log'
     Set-Content -LiteralPath $downloadLog -Value '' -NoNewline
+    $mockModelBytes = "MOCK-MODEL-$Layout"
     $mock = @{
       llama = $llamaZip
       cudart = $cudartZip
       model = Join-Path $fixtures 'model.gguf'
       log = $downloadLog
     }
-    Write-FixtureFile $mock.model "MOCK-MODEL-$Layout"
+    Write-FixtureFile $mock.model $mockModelBytes
 
     function global:Invoke-WebRequest {
       param(
@@ -114,26 +116,57 @@ function Invoke-InstallerCase([string]$Layout) {
     if ((Get-Content -LiteralPath $installedCudart -Raw) -ne "NEW-CUDART-$Layout") {
       throw "First $Layout install did not copy the CUDA runtime DLL"
     }
-    if ((Get-Sha256 $weights) -ne $weightsHash) {
-      throw "First $Layout install changed existing weights"
+    if ((Get-Sha256 $otherWeights) -ne $otherHash) {
+      throw "First $Layout install changed the unrelated model"
+    }
+    if (Test-Path -LiteralPath $requestedWeights) {
+      throw "First $Layout install fetched a model without -DownloadModel"
+    }
+    if ((Get-DownloadCount $downloadLog 'allenai_molmoweb2_4B-Q4_K_M\.gguf') -ne 0) {
+      throw "First $Layout install requested the model download"
     }
 
     $output2 = & (Join-Path $scripts 'install-llama.ps1') -DownloadModel -Preset pocket-molmo4b *>&1 | Out-String
     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Second $Layout install failed: $output2" }
-    if ($output2 -notmatch 'Downloading out/llama/models/allenai_molmoweb2_4B-Q4_K_M\.gguf') {
-      throw "Second $Layout install never reached the model step: $output2"
+    if ((Get-DownloadCount $downloadLog 'allenai_molmoweb2_4B-Q4_K_M\.gguf') -ne 1) {
+      throw "Second $Layout install did not fetch the missing requested model once"
     }
+    if (-not (Test-Path -LiteralPath $requestedWeights)) {
+      throw "Second $Layout install did not write the requested model"
+    }
+    if ((Get-Content -LiteralPath $requestedWeights -Raw) -ne $mockModelBytes) {
+      throw "Second $Layout install wrote unexpected requested-model bytes"
+    }
+    $requestedHash = Get-Sha256 $requestedWeights
     if ((Get-Content -LiteralPath $installedServer -Raw) -ne "NEW-SERVER-$Layout") {
       throw "Second $Layout install lost the archive binary"
     }
     if ((Get-Content -LiteralPath $installedDll -Raw) -ne "NEW-DLL-$Layout") {
       throw "Second $Layout install lost the archive DLL"
     }
-    if ((Get-Sha256 $weights) -ne $weightsHash) {
-      throw "Second $Layout install changed existing weights"
+    if ((Get-Sha256 $otherWeights) -ne $otherHash) {
+      throw "Second $Layout install changed the unrelated model"
     }
-    if ((Get-Content -LiteralPath $weights -Raw) -ne "KEEP-WEIGHTS-$Layout") {
-      throw "Second $Layout install replaced existing weights"
+    if ((Get-Content -LiteralPath $otherWeights -Raw) -ne "KEEP-OTHER-WEIGHTS-$Layout") {
+      throw "Second $Layout install replaced the unrelated model"
+    }
+
+    $output3 = & (Join-Path $scripts 'install-llama.ps1') -DownloadModel -Preset pocket-molmo4b *>&1 | Out-String
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Third $Layout install failed: $output3" }
+    if ((Get-DownloadCount $downloadLog 'allenai_molmoweb2_4B-Q4_K_M\.gguf') -ne 1) {
+      throw "Third $Layout install fetched the requested model again"
+    }
+    if ((Get-Sha256 $requestedWeights) -ne $requestedHash) {
+      throw "Third $Layout install overwrote the requested model"
+    }
+    if ((Get-Content -LiteralPath $requestedWeights -Raw) -ne $mockModelBytes) {
+      throw "Third $Layout install changed the requested-model bytes"
+    }
+    if ((Get-Sha256 $otherWeights) -ne $otherHash) {
+      throw "Third $Layout install overwrote the unrelated model"
+    }
+    if ((Get-Content -LiteralPath $otherWeights -Raw) -ne "KEEP-OTHER-WEIGHTS-$Layout") {
+      throw "Third $Layout install replaced the unrelated model"
     }
 
     $downloads = @(Get-Content -LiteralPath $downloadLog | Where-Object { $_ })
@@ -149,19 +182,6 @@ function Invoke-InstallerCase([string]$Layout) {
   finally {
     Set-Location -LiteralPath $repo
     Remove-Item -LiteralPath Function:\Invoke-WebRequest -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $realLlama) {
-      Get-ChildItem -LiteralPath $realLlama -Recurse -File | ForEach-Object {
-        if (-not $realBefore.ContainsKey($_.FullName) -or $realBefore[$_.FullName] -ne (Get-Sha256 $_.FullName)) {
-          throw "Installer regression touched the real checkout path $($_.FullName)"
-        }
-      }
-      foreach ($path in $realBefore.Keys) {
-        if (-not (Test-Path -LiteralPath $path)) { throw "Installer regression removed $path" }
-      }
-    }
-    elseif ($realBefore.Count -gt 0) {
-      throw 'Installer regression removed the real out/llama directory'
-    }
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
   }
 }

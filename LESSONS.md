@@ -22,3 +22,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - [Follow-up review on #61](https://github.com/skins-777/misisystems/pull/61) — Exercise the Escape callback the app actually registers. A missing `fallback()` or native release in production must fail the test.
 - Test shutdown while startup is still pending, as well as after the process starts. A late offline health check must not launch llama-server after quit.
 - Test installer reruns with the prior installation present, especially when a later run adds optional components.
+- Verify the actual installed bytes and mock requests, and keep installer tests independent of real model files.
