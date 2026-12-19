@@ -56,6 +56,8 @@ export function listenForWake(onEvent,local,vosk=false,natural=false,video=false
     child.kill();
   };
   stop.sleep=()=>{ if(natural && !stopped) child.stdin.write('sleep\n'); };
+  stop.hold=()=>{ if(natural && !stopped) child.stdin.write('hold\n'); };
+  stop.release=()=>{ if(natural && !stopped) child.stdin.write('release\n'); };
   return stop;
 }
 

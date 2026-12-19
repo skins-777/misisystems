@@ -30,8 +30,14 @@ static class Commands {
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static long until;
     public static int ListeningMs=8000;
+    public static int HoldMs=45000;
     public static bool Awake { get { return clock.ElapsedMilliseconds<Interlocked.Read(ref until); } }
     public static void Sleep() { Interlocked.Exchange(ref until,0); }
+    public static void Hold() { Interlocked.Exchange(ref until,clock.ElapsedMilliseconds+HoldMs); }
+    public static void Release() {
+        if(Interlocked.Read(ref until)==0) return;
+        Interlocked.Exchange(ref until,clock.ElapsedMilliseconds+ListeningMs);
+    }
     public static void BeginTurn() {
         var old=Interlocked.Read(ref until);
         if(old>clock.ElapsedMilliseconds && Interlocked.CompareExchange(ref until,clock.ElapsedMilliseconds+32000,old)==old)

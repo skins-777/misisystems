@@ -57,23 +57,32 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     speakTurn++;
     companion.cancelSpeech();
     turns.playback(false);
+    stopWake?.release?.();
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
   }
   async function speakAloud(text){
     if(!text || test) return;
     const turn=++speakTurn;
     companion.cancelSpeech();
+    stopWake?.hold?.();
     if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
     try{
       const result=await companion.speak(text);
       if(turn!==speakTurn || dock.isDestroyed() || result?.fallback || !result?.bytes){
-        if(turn===speakTurn) turns.fallback();
+        if(turn===speakTurn){
+          turns.fallback();
+          stopWake?.release?.();
+        }
         return;
       }
       const play=turns.playback();
+      stopWake?.hold?.();
       dock.webContents.send('voice',{command:'speak',id:{play,bytes:result.bytes,mime:result.mime||'audio/wav'}});
     }catch{
-      if(turn===speakTurn) turns.fallback();
+      if(turn===speakTurn){
+        turns.fallback();
+        stopWake?.release?.();
+      }
     }
   }
   const send = (command,id) => {
@@ -151,6 +160,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     converseAbort=new AbortController();
     const signal=converseAbort.signal;
     turns.infer(held);
+    stopWake?.hold?.();
     send('transcript','Thinking…');
     let reply;
     try{
@@ -160,7 +170,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       reply=error?.message;
     }
     if(!turns.current(held)) return;
-    if(!awake || token!==turn || settings || active || blocked() || signal.aborted) return;
+    if(!awake || token!==turn || settings || active || blocked() || signal.aborted){
+      stopWake?.release?.();
+      return;
+    }
     send('feedback',reply);
   }
   function prepare(){
@@ -680,7 +693,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
 
   ipcMain.on('speak-done',(e,play)=>{
     if(e.sender!==dock.webContents) return;
-    turns.playbackDone(play);
+    if(turns.playbackDone(play)) stopWake?.release?.();
   });
   ipcMain.on('endpoint',(e,id,action)=>{
     if(e.sender!==dock.webContents || !active?.auto || !active.recording || active.id!==id) return;

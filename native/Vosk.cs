@@ -294,7 +294,11 @@ static class Vosk {
                 if(waveInStart(dev)!=0) return 2;
                 new Thread(()=>{
                     string line;
-                    while((line=Console.ReadLine())!=null) if(line=="sleep") Commands.Sleep();
+                    while((line=Console.ReadLine())!=null){
+                        if(line=="sleep") Commands.Sleep();
+                        else if(line=="hold") Commands.Hold();
+                        else if(line=="release") Commands.Release();
+                    }
                     stop.Set();
                 }){IsBackground=true}.Start();
                 Console.WriteLine("ready");
