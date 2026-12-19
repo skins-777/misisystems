@@ -22,13 +22,21 @@ if($Cpu){
 }else{
   Save-VerifiedFile "https://github.com/ggml-org/llama.cpp/releases/download/$tag/llama-$tag-bin-win-cuda-12.4-x64.zip" "$dir/llama.zip" 'CD37E242E9178FEDC64B9F8ADF44EFA64FF1FF1D6956834AA794EF4AFC8D99C8'
   Save-VerifiedFile "https://github.com/ggml-org/llama.cpp/releases/download/$tag/cudart-llama-bin-win-cuda-12.4-x64.zip" "$dir/cudart.zip" '8C79A9B226DE4B3CACFD1F83D24F962D0773BE79F1E7B75C6AF4DED7E32AE1D6'
-  Expand-Archive -LiteralPath "$dir/cudart.zip" -DestinationPath "$dir" -Force
 }
-Expand-Archive -LiteralPath "$dir/llama.zip" -DestinationPath "$dir" -Force
-$server=Get-ChildItem -LiteralPath $dir -Filter 'llama-server.exe' -Recurse | Select-Object -First 1
-if(-not $server){throw 'llama-server.exe was not found in the llama.cpp archive'}
-Copy-Item -LiteralPath $server.FullName -Destination "$dir/llama-server.exe" -Force
-Get-ChildItem -LiteralPath $server.DirectoryName -Filter '*.dll' | Copy-Item -Destination $dir -Force
+$extract=Join-Path ([IO.Path]::GetTempPath()) ('llama-extract-' + [guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Force -Path $extract | Out-Null
+try {
+  if(-not $Cpu){
+    Expand-Archive -LiteralPath "$dir/cudart.zip" -DestinationPath $extract -Force
+  }
+  Expand-Archive -LiteralPath "$dir/llama.zip" -DestinationPath $extract -Force
+  $server=Get-ChildItem -LiteralPath $extract -Filter 'llama-server.exe' -Recurse | Select-Object -First 1
+  if(-not $server){throw 'llama-server.exe was not found in the llama.cpp archive'}
+  Copy-Item -LiteralPath $server.FullName -Destination "$dir/llama-server.exe" -Force
+  Get-ChildItem -LiteralPath $extract -Filter '*.dll' -Recurse | Copy-Item -Destination $dir -Force
+} finally {
+  if(Test-Path -LiteralPath $extract){Remove-Item -LiteralPath $extract -Recurse -Force}
+}
 if($DownloadModel){
   $models=@{
     'pocket-molmo4b'=@{

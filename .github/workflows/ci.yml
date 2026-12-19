@@ -40,6 +40,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/install-minilm.mjs
       - run: sudo apt-get install -y espeak-ng sox unzip
+      - run: |
+          curl -fsSL -o /tmp/pwsh.tgz https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/powershell-7.4.6-linux-x64.tar.gz
+          sudo mkdir -p /opt/pwsh
+          sudo tar -xzf /tmp/pwsh.tgz -C /opt/pwsh
+          sudo chmod +x /opt/pwsh/pwsh
+          sudo ln -sfn /opt/pwsh/pwsh /usr/local/bin/pwsh
       - run: node bench/fastspeech/install-deps.mjs
       - run: node bench/fastspeech/run.mjs --ci
       - run: pnpm test
@@ -85,6 +91,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/install-minilm.mjs
       - run: sudo apt-get install -y espeak-ng sox unzip
+      - run: |
+          curl -fsSL -o /tmp/pwsh.tgz https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/powershell-7.4.6-linux-x64.tar.gz
+          sudo mkdir -p /opt/pwsh
+          sudo tar -xzf /tmp/pwsh.tgz -C /opt/pwsh
+          sudo chmod +x /opt/pwsh/pwsh
+          sudo ln -sfn /opt/pwsh/pwsh /usr/local/bin/pwsh
       - run: node bench/fastspeech/install-deps.mjs
       - run: node scripts/gate.mjs
         env:
