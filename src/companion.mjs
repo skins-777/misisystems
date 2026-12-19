@@ -4,15 +4,20 @@ import { createLocalBrain, findLlamaServer, spawnLlamaServer } from './local-bra
 import { createLocalVoice } from './local-voice.mjs';
 import { profilePersistMemory, resolveCompanion, saveCompanionConfig } from './profiles.mjs';
 
+export function resolveCompanionRoot(root, appRoot = join(import.meta.dirname, '..')) {
+  return root || appRoot;
+}
+
 export async function createCompanion({
   userData,
   fetchImpl = fetch,
   spawnImpl,
   which,
   root,
+  appRoot,
   saveConfig = saveCompanionConfig,
 } = {}) {
-  root = root || join(import.meta.dirname, '..');
+  root = resolveCompanionRoot(root, appRoot);
   let state = await resolveCompanion(userData);
   let brain;
   let voice;

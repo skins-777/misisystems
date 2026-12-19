@@ -14,3 +14,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Clear saved conversation while a history write is still pending. Reopening must not restore the deleted turns.
 - Speech onset must keep the native 32 second turn deadline. Stopping playback for a new utterance should not shrink that window back to 15 seconds.
 - Launch from a shortcut whose working directory is not the app folder. The llama binary and selected GGUF must still resolve under the same app directory.
+- Startup tests must use a disposable install fixture. Never create, truncate, or delete files under the real checkout’s `out/llama`.
