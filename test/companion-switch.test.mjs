@@ -336,6 +336,53 @@ test('an explicit companion root still overrides the app directory', async () =>
   }
 });
 
+test('a pending Miso health check cannot start Molmo after switching to Mochi', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-stale-start-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-stale-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), 'sentinel-llama-server');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), 'sentinel-molmo');
+  await writeFile(join(root, 'out', 'llama', 'models', 'Qwen3-8B-Q4_K_M.gguf'), 'sentinel-qwen');
+  let release;
+  let entered;
+  const held = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { entered = resolve; });
+  let delayHealth = false;
+  const spawned = [];
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => {
+      if (delayHealth) {
+        delayHealth = false;
+        entered();
+        await held;
+      }
+      throw new Error('offline');
+    },
+    which: async () => '',
+    spawnImpl: (command, args) => {
+      spawned.push(args[args.indexOf('-m') + 1]);
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {};
+      return child;
+    },
+  });
+  try {
+    delayHealth = true;
+    const asking = companion.converse('what is the weather').catch(() => {});
+    await waiting;
+    const snap = await companion.apply({ profile: 'mochi', preset: '', voice: '' });
+    assert.equal(snap.profile, 'mochi');
+    release();
+    await asking;
+    assert.equal(spawned.some(model => String(model).includes('allenai_molmoweb2_4B')), false);
+  } finally {
+    companion.stopServers();
+  }
+});
+
 test('preset changes and missing voices keep the matching local destination', async () => {
   const miso = await loadProfile('miso');
   const haru = resolvePreset(miso, 'haru-molmo2b');

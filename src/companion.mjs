@@ -26,6 +26,7 @@ export async function createCompanion({
   let switchMessage = '';
   let pending = 0;
   let queue = Promise.resolve();
+  let generation = 0;
 
   function stale(message = 'The companion profile changed. Try that again.') {
     const error = new Error(message);
@@ -55,6 +56,7 @@ export async function createCompanion({
   }
 
   async function rebuild() {
+    const mine = ++generation;
     const { profile, preset, dataDir, saved } = state;
     brain = createLocalBrain({
       endpoint: preset.brain.endpoint,
@@ -64,11 +66,12 @@ export async function createCompanion({
       fetchImpl,
       autoStart: preset.brain.autoStart,
       startServer: async () => {
+        if (mine !== generation) return null;
         if (childAlive(llamaChild)) return llamaChild;
         llamaChild = null;
         const binary = await findLlamaServer(root);
         const modelPath = preset.brain.gguf ? join(root, 'out', 'llama', 'models', preset.brain.gguf) : '';
-        if (!binary || !modelPath) return null;
+        if (mine !== generation || !binary || !modelPath) return null;
         return rememberLlamaChild(spawnLlamaServer({
           binary,
           modelPath,
