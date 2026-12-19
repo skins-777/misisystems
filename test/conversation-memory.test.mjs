@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createConversation } from '../src/conversation.mjs';
@@ -65,6 +65,36 @@ test('a late answer cannot restore memory after reset', async () => {
   await answering.catch(() => {});
   assert.equal(conversation.active(), false);
   assert.deepEqual(conversation.turns(), []);
+});
+
+test('clearing memory waits out a pending history write', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miso-clear-write-'));
+  const memoryPath = join(dir, 'memory.json');
+  let release;
+  let started;
+  const writing = new Promise(resolve => { started = resolve; });
+  const held = new Promise(resolve => { release = resolve; });
+  const conversation = createConversation({
+    persist: true,
+    memoryPath,
+    brain: brain('Saved answer.'),
+    writeFileImpl: async (...args) => {
+      started();
+      await held;
+      return writeFile(...args);
+    },
+  });
+  const answering = conversation.answer('Remember this').catch(() => {});
+  await writing;
+  const clearing = conversation.reset({ disk: true });
+  release();
+  await clearing;
+  await answering;
+  await assert.rejects(() => readFile(memoryPath, 'utf8'));
+  const reopened = createConversation({ persist: true, memoryPath, brain: brain('Fresh.') });
+  await reopened.load();
+  assert.equal(reopened.active(), false);
+  assert.deepEqual(reopened.turns(), []);
 });
 
 test('changing only the voice keeps opted-in Miso history on disk', async () => {

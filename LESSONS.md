@@ -11,3 +11,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Test the model ID returned for the actual bundled GGUF filename. A mock that always echoes the friendly display name can hide a false mismatch.
 - Test profile-specific actions during a delayed switch as well as after it finishes. Clear and Remember must carry the confirmed profile ID, stay disabled until that snapshot is shown, and leave the other profile’s history and consent untouched.
 - Hold the Windows recognizer through a slow reply that crosses 15 seconds. Interruption should still work while the answer plays, the normal deadline should return when speech finishes, and sleep or a crash bound must end listening.
+- Clear saved conversation while a history write is still pending. Reopening must not restore the deleted turns.

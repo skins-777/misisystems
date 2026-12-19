@@ -29,10 +29,18 @@ export function createConversation({
   persist = false,
   maxTurns = 8,
   unlinkFile = unlink,
+  writeFileImpl = writeFile,
 } = {}) {
   let turns = [];
   let loaded = false;
   let epoch = 0;
+  let diskQueue = Promise.resolve();
+
+  function enqueueDisk(task) {
+    const run = diskQueue.then(task, task);
+    diskQueue = run.then(() => {}, () => {});
+    return run;
+  }
 
   async function load() {
     if (loaded) return turns;
@@ -52,9 +60,13 @@ export function createConversation({
   }
 
   async function save(mine) {
-    if (!persist || !memoryPath || mine !== epoch) return;
-    await mkdir(dirname(memoryPath), { recursive: true });
-    await writeFile(memoryPath, JSON.stringify({ turns: turns.slice(-maxTurns * 2) }, null, 2) + '\n', 'utf8');
+    return enqueueDisk(async () => {
+      if (!persist || !memoryPath || mine !== epoch) return;
+      await mkdir(dirname(memoryPath), { recursive: true });
+      if (mine !== epoch) return;
+      await writeFileImpl(memoryPath, JSON.stringify({ turns: turns.slice(-maxTurns * 2) }, null, 2) + '\n', 'utf8');
+      if (mine !== epoch) await clearDisk();
+    });
   }
 
   async function clearDisk() {
@@ -75,7 +87,7 @@ export function createConversation({
     epoch += 1;
     turns = [];
     loaded = true;
-    if (disk) await clearDisk();
+    if (disk) await enqueueDisk(() => clearDisk());
   }
 
   async function answer(raw, { signal } = {}) {
