@@ -24,6 +24,7 @@ import { AskError, explain } from './vision.mjs';
 import { createCompanion } from './companion.mjs';
 import { openQuestionWanted } from './conversation.mjs';
 import { createAskSession } from './ask-session.mjs';
+import { createTurnFeedback } from './turn-feedback.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
@@ -84,9 +85,19 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       }
     }
   }
-  const send = (command,id) => {
+  const send = (command,id,origin) => {
+    if(command==='feedback' && origin!=null && (origin!==token || !awake)) return;
     dock.webContents.send('voice',{command,id});
     if(command==='feedback' && typeof id==='string') void speakAloud(id);
+  };
+  const turnFeedback=createTurnFeedback({
+    getToken:()=>token,
+    isAwake:()=>!!awake,
+    speak:text=>send('feedback',text),
+  });
+  const sayTurn=(text,origin)=>{
+    if(origin==null) return send('feedback',text);
+    if(turnFeedback(text,origin)) return;
   };
   function publishProfile(){
     if(dock.isDestroyed()) return;
@@ -102,10 +113,10 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
   let target='',heard='',selection,lastAction;
   const dialogue=videoDialogue();
   const reader=pageReader(test?.locate??native);
-  const browser=browserDialogue({controls,say:text=>send('feedback',text),execute,
+  const browser=browserDialogue({controls,say:sayTurn,execute,
     teach:(text,teach)=>worker?.postMessage({token,text,teach})});
   const repoTasks=repoTaskDialogue({
-    say: text => send('feedback', text),
+    say: sayTurn,
     runTests: runRepoTests ?? (async () => 'Tests are not available here.'),
     runPackageScript: runRepoPackageScript ?? undefined,
     repoName: repoName ?? (() => ''),
@@ -186,11 +197,15 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     instance.on('message',result=>{
       if(instance!==worker || !awake || result.token!==token) return;
       if(result.taught) return send('feedback','Learned for this session');
-      if(result.askTime) return browser.offerTime(result.hwnd);
-      if(result.seek && !settings && !active && !blocked() && dock.isVisible())
+      if(result.askTime){ browser.bind(result.token); return browser.offerTime(result.hwnd); }
+      if(result.seek && !settings && !active && !blocked() && dock.isVisible()){
+        browser.bind(result.token);
         return browser.offerSeek(result.hwnd,result.seek);
-      if(result.site && !settings && !active && !blocked() && dock.isVisible())
+      }
+      if(result.site && !settings && !active && !blocked() && dock.isVisible()){
+        browser.bind(result.token);
         return browser.offerSite(result.hwnd,result.site);
+      }
       if(result.preview && !settings && !active && !blocked() && dock.isVisible()){
         stopFlight?.();
         return pointer.preview(result.preview.label,result.hwnd,result.preview.location,result.text,!!result.web);
@@ -282,6 +297,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     review?.abort();
     token++;
     turns.hear();
+    const turn=token;
+    const current=()=>!!awake && token===turn && !blocked() && !settings && !active;
     if(natural() && (event==='spelling'||event.startsWith('spelled '))){
       pointer.beginSpelling();
       browser.reset();
@@ -290,7 +307,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       extend();
       const hwnd=target;
       target='';
-      if(event==='spelling') return send('feedback','Say letters together');
+      if(event==='spelling') return send('feedback','Say letters together',turn);
       return pointer.spell(hwnd,event.slice(8));
     }
     if(natural() && /^(?:speech|unclear|alternative) /.test(event)){
@@ -306,18 +323,17 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       extend();
       selection=null;
       if(pcm && hwnd && hwnd!=='0' && needsReview(text)){
-        const turn=token;
         const task=review=new AbortController();
-        send('feedback','Listening again…');
+        send('feedback','Listening again…',turn);
         const second=await transcribe(pcm,task.signal).catch(()=>'');
-        if(task.signal.aborted || turn!==token || !awake || settings || active || blocked()) return;
+        if(task.signal.aborted || !current()) return;
         const correction=reviewedCommand(text,second);
         if(correction){text=correction;uncertain=true;}
       }
       if(repeatRequest(text)){
-        if(lastAction && hwnd && hwnd!=='0' && hwnd!==lastAction.hwnd) return send('feedback','Window changed');
+        if(lastAction && hwnd && hwnd!=='0' && hwnd!==lastAction.hwnd) return send('feedback','Window changed',turn);
         if(lastAction) return execute(lastAction.request,lastAction.hwnd||hwnd);
-        return send('feedback','Nothing to repeat yet');
+        return send('feedback','Nothing to repeat yet',turn);
       }
       const namedChangeHint=namedChangeFileHint(text);
       if(namedChangeHint && namedChangeSummaryRequest(text)){
@@ -325,14 +341,16 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         browser.reset();
         dialogue.reset();
         const reply=summarizeChanges ? await summarizeChanges(namedChangeHint) : null;
-        return send('feedback',reply || 'I can’t read your Git changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t read your Git changes here.',turn);
       }
       if(codeChangeSummaryRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
         const reply=summarizeChanges ? await summarizeChanges() : null;
-        return send('feedback',reply || 'I can’t read your Git changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t read your Git changes here.',turn);
       }
       if(codeDiffViewerRequest(text)){
         pointer.reset();
@@ -341,9 +359,9 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         repoTasks.reset();
         if(openDiffViewer){
           openDiffViewer();
-          return send('feedback','Opening diff viewer.');
+          return send('feedback','Opening diff viewer.',turn);
         }
-        return send('feedback','Diff viewer is not available here.');
+        return send('feedback','Diff viewer is not available here.',turn);
       }
       if(chooseGitRepositoryAndBeginWalkthroughRequest(text)){
         pointer.reset();
@@ -353,7 +371,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         const reply=chooseGitRepositoryAndBeginWalkthrough
           ? await chooseGitRepositoryAndBeginWalkthrough()
           : null;
-        return send('feedback',reply || 'I can’t pick a repository and explain changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t pick a repository and explain changes here.',turn);
       }
       if(chooseGitRepositoryAndRunTestsRequest(text)){
         pointer.reset();
@@ -361,14 +380,16 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         if(!chooseGitRepositoryAndRunTests){
-          return send('feedback','I can’t pick a repository and run tests here.');
+          return send('feedback','I can’t pick a repository and run tests here.',turn);
         }
         const reply=await chooseGitRepositoryAndRunTests();
+        if(!current()) return;
         if(reply && typeof reply === 'object' && reply.confirmRunTests){
+          repoTasks.bind(turn);
           repoTasks.queueRunTests(reply.intro);
           return;
         }
-        return send('feedback',reply || 'I can’t pick a repository and run tests here.');
+        return send('feedback',reply || 'I can’t pick a repository and run tests here.',turn);
       }
       if(chooseGitRepositoryRequest(text)){
         pointer.reset();
@@ -376,7 +397,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         const reply=chooseGitRepository ? await chooseGitRepository() : null;
-        return send('feedback',reply || 'Repository picker is not available here.');
+        if(!current()) return;
+        return send('feedback',reply || 'Repository picker is not available here.',turn);
       }
       if(useSampleRequest(text)){
         pointer.reset();
@@ -384,14 +406,15 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         const reply=useSample ? await useSample() : null;
-        return send('feedback',reply || 'Sample diff is not available here.');
+        if(!current()) return;
+        return send('feedback',reply || 'Sample diff is not available here.',turn);
       }
       if(currentRepositoryRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
         const reply=repositoryStatus ? repositoryStatus() : null;
-        return send('feedback',reply || 'I can’t tell which repository is active here.');
+        return send('feedback',reply || 'I can’t tell which repository is active here.',turn);
       }
       if(openFirstChangedFileRequest(text)){
         pointer.reset();
@@ -399,7 +422,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         const reply=openChangedFile ? await openChangedFile(firstChangedFile) : null;
-        return send('feedback',reply || 'I can’t open files here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t open files here.',turn);
       }
       if(beginChangesWalkthroughRequest(text)){
         pointer.reset();
@@ -407,7 +431,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         const reply=beginChangesWalkthrough ? await beginChangesWalkthrough() : null;
-        return send('feedback',reply || 'I can’t explain code changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t explain code changes here.',turn);
       }
       const openFileHint=openChangedFileHint(text);
       if(openFileHint!==null){
@@ -416,20 +441,22 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         dialogue.reset();
         repoTasks.reset();
         const reply=openChangedFile ? await openChangedFile(openFileHint) : null;
-        return send('feedback',reply || 'I can’t open files here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t open files here.',turn);
       }
       if(repoTasks.wanted(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
       }
-      if(repoTasks.respond(text)) return;
+      if(repoTasks.respond(text,turn)) return;
       if(namedChangeHint && !namedChangeSummaryRequest(text)){
         pointer.reset();
         browser.reset();
         dialogue.reset();
         const reply=explainChange ? await explainChange('next',namedChangeHint) : null;
-        return send('feedback',reply || 'I can’t explain code changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t explain code changes here.',turn);
       }
       if(codeExplainRequest(text) || codeExplainContinueRequest(text) || codeExplainPreviousRequest(text) ||
         codeExplainRestartRequest(text) || codeExplainRepeatRequest(text)){
@@ -441,7 +468,8 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         else if(codeExplainPreviousRequest(text)) mode='previous';
         else if(codeExplainRepeatRequest(text)) mode='repeat';
         const reply=explainChange ? await explainChange(mode) : null;
-        return send('feedback',reply || 'I can’t explain code changes here.');
+        if(!current()) return;
+        return send('feedback',reply || 'I can’t explain code changes here.',turn);
       }
       const declined=declinedOpenQuestion(text);
       if(declined){
@@ -455,7 +483,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         pointer.reset();
         browser.reset();
         dialogue.reset();
-        if(uncertain || alternative) return browser.offerSite(hwnd,site);
+        if(uncertain || alternative){ browser.bind(turn); return browser.offerSite(hwnd,site); }
         return execute(site,hwnd);
       }
       if(alternative && siteSuggestion(text)){
@@ -469,7 +497,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
       if(tabFix) return execute(tabFix,hwnd);
       const mediaFix=lastAction && hwnd===lastAction.hwnd && !uncertain && correctedMediaRequest(text,lastAction.request);
       if(mediaFix) return execute(mediaFix,hwnd);
-      if(browser.respond(text,hwnd,{uncertain,alternative,previous})){
+      if(browser.respond(text,hwnd,{uncertain,alternative,previous,origin:turn})){
         dialogue.reset();
         return;
       }
@@ -485,19 +513,17 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         pointer.reset();
         stopFlight?.();
         stopFlight=glide(dock,screen,place,nativeTheme.shouldUseReducedMotion);
-        return send('feedback','On my way!');
+        return send('feedback','On my way!',turn);
       }
-      const turn=token;
-      const current=()=>!!awake && token===turn && !blocked() && !settings && !active;
       if(reader.wanted(text,uncertain)){
         const excerpt=await reader.read(text,hwnd,current,uncertain);
         if(!current()) return;
-        if(excerpt) return send('feedback',excerpt);
+        if(excerpt) return send('feedback',excerpt,turn);
       }
       if(controls.results){
         const reply=await dialogue.respond(text,hwnd,uncertain,controls.results,current);
         if(!current()) return;
-        if(reply?.message) return send('feedback',reply.message);
+        if(reply?.message) return send('feedback',reply.message,turn);
         if(reply?.request?.kind==='videoTitle'){
           stopFlight?.();
           return pointer.previewVideo(reply.request.title,hwnd);
@@ -509,12 +535,12 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
         pointer.reset();
         browser.reset();
         dialogue.reset();
-        return send('feedback',dismiss);
+        return send('feedback',dismiss,turn);
       }
       const browserCommand=browserRequest(text);
       const candidate=browserCommand||/\b(account|profile|avatar|circle|dot|plus|timestamp|seconds?|minutes?|tab)\b/.test(text)?null:videoCandidate(text,controls.exists());
       if(candidate){
-        if(uncertain) return send('feedback','Which video number?');
+        if(uncertain) return send('feedback','Which video number?',turn);
         selection={index:candidate.index,hwnd};
         worker.postMessage({token,text:candidate.text,selection:true});
         return;

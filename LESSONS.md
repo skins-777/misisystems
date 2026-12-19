@@ -17,3 +17,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Startup tests must use a disposable install fixture. Never create, truncate, or delete files under the real checkout’s `out/llama`.
 - Switch profiles while a health check is still pending. The outgoing model must not start after the new profile is confirmed.
 - After Miso → Mochi → Miso, the idle label, standby tooltip, and settings hint must show the wake phrase the listener actually accepts.
+- Delay a Git summary, then interrupt or sleep before it resolves. The late reply must stay silent and must not cancel newer speech.
