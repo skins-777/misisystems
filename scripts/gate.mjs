@@ -1,12 +1,13 @@
 // Compare this checkout with origin/main. Measure main's committed heads
 // first, and never run train-seek or train-web: those rewrite the head JSON
 // before evaluation and would score a fresh training run instead of main.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fastspeechRegressions, loadGateReference, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
+import { loadGateReference, parseFastspeechGate } from '../bench/fastspeech/gate-metrics.mjs';
+import { gauntlet, hillclimbNote } from './hillclimb.mjs';
 
 const root = process.cwd();
 const heads = ['seek-head.json', 'web-head.json', 'navigation-head.json', 'video-head.json', 'target-head.json'];
@@ -127,7 +128,7 @@ function measure(dir, { fastspeechMode = 'run' } = {}) {
 }
 
 function linkDependency(from, to) {
-  symlinkSync(from, to, 'dir');
+  symlinkSync(from, to, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
 function unlinkDependency(path) {
@@ -136,11 +137,9 @@ function unlinkDependency(path) {
   } catch { /* already gone */ }
 }
 
-function measureMain() {
-  const listed = spawnSync('git', ['rev-parse', '--verify', 'origin/main'], { cwd: root, encoding: 'utf8' });
-  if (listed.status !== 0) throw new Error('origin/main is not available. Fetch main before running the gate.');
+function measureMain(base) {
   const dir = mkdtempSync(join(tmpdir(), 'miso-main-'));
-  const added = spawnSync('git', ['worktree', 'add', '--detach', dir, 'origin/main'], { cwd: root, encoding: 'utf8' });
+  const added = spawnSync('git', ['worktree', 'add', '--detach', dir, base], { cwd: root, encoding: 'utf8' });
   if (added.status !== 0) throw new Error(added.stderr || 'Could not check out main.');
   try {
     linkDependency(join(root, 'node_modules'), join(dir, 'node_modules'));
@@ -157,10 +156,8 @@ function measureMain() {
   }
 }
 
-const worse = [];
-function compare(name, mainValue, headValue, { higherIsBetter }) {
+function compare(name, mainValue, headValue) {
   const delta = headValue - mainValue;
-  if (higherIsBetter ? delta < 0 : delta > 0) worse.push(`${name} moved from ${mainValue} to ${headValue}`);
   const sign = delta > 0 ? `+${delta}` : String(delta);
   return `| ${name} | ${mainValue} | ${headValue} | ${sign} |`;
 }
@@ -171,24 +168,28 @@ function failedRuns(side) {
     || (side.fastspeech && side.fastStatus !== 0);
 }
 
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const base = git('rev-parse', '--verify', 'origin/main');
+const commit = git('rev-parse', 'HEAD');
+const clean = !git('status', '--porcelain');
 console.log('Measuring origin/main before this checkout, without retraining.');
-const main = measureMain();
+const main = measureMain(base);
 console.log('Measuring this checkout.');
 const head = measure(root, { fastspeechMode: 'run' });
 
 const rows = [
-  compare('tests passed', main.tests.pass, head.tests.pass, { higherIsBetter: true }),
+  compare('tests passed', main.tests.pass, head.tests.pass),
   `| tests failed | ${main.tests.fail} | ${head.tests.fail} | ${head.tests.fail - main.tests.fail} |`,
-  compare('tests skipped', main.tests.skip, head.tests.skip, { higherIsBetter: false }),
-  compare('seek correct', main.seek.correct, head.seek.correct, { higherIsBetter: true }),
-  compare('seek wrongActions', main.seek.wrongActions, head.seek.wrongActions, { higherIsBetter: false }),
-  compare('seek wrongQuestions', main.seek.wrongQuestions, head.seek.wrongQuestions, { higherIsBetter: false }),
-  compare('seek direct', main.seek.direct, head.seek.direct, { higherIsBetter: true }),
-  compare('seek total', main.seek.total, head.seek.total, { higherIsBetter: true }),
-  compare('navigation hits', main.navigation.hits, head.navigation.hits, { higherIsBetter: true }),
-  compare('navigation falsePrompts', main.navigation.falsePrompts, head.navigation.falsePrompts, { higherIsBetter: false }),
-  compare('speech routing correct', main.speechRouting.correct, head.speechRouting.correct, { higherIsBetter: true }),
-  compare('speech routing total', main.speechRouting.total, head.speechRouting.total, { higherIsBetter: true })
+  compare('tests skipped', main.tests.skip, head.tests.skip),
+  compare('seek correct', main.seek.correct, head.seek.correct),
+  compare('seek wrongActions', main.seek.wrongActions, head.seek.wrongActions),
+  compare('seek wrongQuestions', main.seek.wrongQuestions, head.seek.wrongQuestions),
+  compare('seek direct', main.seek.direct, head.seek.direct),
+  compare('seek total', main.seek.total, head.seek.total),
+  compare('navigation hits', main.navigation.hits, head.navigation.hits),
+  compare('navigation falsePrompts', main.navigation.falsePrompts, head.navigation.falsePrompts),
+  compare('speech routing correct', main.speechRouting.correct, head.speechRouting.correct),
+  compare('speech routing total', main.speechRouting.total, head.speechRouting.total)
 ];
 if (!main.fastspeech && head.fastspeech) main.fastspeech = loadGateReference(root);
 if (main.fastspeech && head.fastspeech) {
@@ -203,14 +204,19 @@ if (main.fastspeech && head.fastspeech) {
     `| fastspeech mean WER | ${fmtWer(main.fastspeech.meanWer)} | ${fmtWer(head.fastspeech.meanWer)} | ${dWer.toFixed(2)} pp |`,
     `| fastspeech count | ${main.fastspeech.count} | ${head.fastspeech.count} | ${dCount > 0 ? `+${dCount}` : String(dCount)} |`
   );
-  worse.push(...fastspeechRegressions(main.fastspeech, head.fastspeech));
 }
 
-if (head.tests.fail > 0 || head.testStatus !== 0) worse.push(`head tests failed (${head.tests.fail} reported, exit ${head.testStatus})`);
-if (head.seekStatus !== 0) worse.push(`seek evaluation exited ${head.seekStatus}`);
-if (head.practiceStatus !== 0) worse.push(`navigation practice exited ${head.practiceStatus}`);
-if (head.speechRouting.total > 0 && head.speechStatus !== 0) worse.push(`speech routing evaluation exited ${head.speechStatus}`);
-if (head.fastspeech && head.fastStatus !== 0) worse.push(`fastspeech CI benchmark exited ${head.fastStatus}`);
+const worse = gauntlet(main, head);
+const report = { base, commit, main, head };
+if (clean && commit === git('rev-parse', 'HEAD') && !git('status', '--porcelain')) {
+  const dir = join(root, 'out', 'gauntlet');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${base}-${commit}.json`);
+  writeFileSync(path, JSON.stringify(report, null, 2) + '\n');
+  console.log('Hillclimb report:', path);
+} else {
+  console.log('Uncommitted changes or moving HEAD. No Hillclimb report saved.');
+}
 
 const baseline = !worse.length && failedRuns(main)
   ? '\n\nMain still has failing checks. They are reported as the baseline. This checkout had to pass on its own.'
@@ -218,14 +224,19 @@ const baseline = !worse.length && failedRuns(main)
 const verdict = worse.length
   ? `Failed:\n\n${worse.map(item => `- ${item}`).join('\n')}`
   : `Passed. Head tests passed, and no score or holdout count got worse.${baseline}`;
+const event = process.env.GITHUB_EVENT_NAME === 'pull_request'
+  ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')) : null;
+const note = hillclimbNote(event?.pull_request?.body, report);
 const body = `${marker}
-### Gate
+### Gate · Gauntlet
+
+Baseline ${base.slice(0, 10)} · tested checkout ${commit.slice(0, 10)}
 
 | Measure | main | head | delta |
 | --- | ---: | ---: | ---: |
 ${rows.join('\n')}
 
-${verdict}
+${verdict}${note ? '\n\n' + note : ''}
 `;
 
 console.log(body);
@@ -237,7 +248,6 @@ if (eventName === 'pull_request') {
   if (!token || !repo || !process.env.GITHUB_EVENT_PATH) {
     throw new Error('A pull request gate needs GITHUB_TOKEN, GITHUB_REPOSITORY, and GITHUB_EVENT_PATH.');
   }
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const issue = event.pull_request?.number;
   if (!issue) throw new Error('This pull_request event has no number.');
   const [owner, name] = repo.split('/');
