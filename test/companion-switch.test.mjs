@@ -383,6 +383,88 @@ test('a pending Miso health check cannot start Molmo after switching to Mochi', 
   }
 });
 
+test('a pending health check cannot start llama-server after shutdown', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-stop-pending-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-stop-pending-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), 'sentinel-llama-server');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), 'sentinel-molmo');
+  let release;
+  let entered;
+  const held = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { entered = resolve; });
+  let delayHealth = false;
+  const spawned = [];
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => {
+      if (delayHealth) {
+        delayHealth = false;
+        entered();
+        await held;
+      }
+      throw new Error('offline');
+    },
+    which: async () => '',
+    spawnImpl: (command, args) => {
+      spawned.push(args[args.indexOf('-m') + 1]);
+      const child = new EventEmitter();
+      child.unref = () => {};
+      child.kill = () => {
+        child.killed = true;
+      };
+      return child;
+    },
+  });
+  try {
+    delayHealth = true;
+    const asking = companion.converse('what is the weather').catch(() => {});
+    await waiting;
+    companion.stopServers();
+    release();
+    await asking;
+    assert.equal(spawned.length, 0);
+  } finally {
+    companion.stopServers();
+  }
+});
+
+test('shutdown stops a running llama-server once and stays safe if repeated', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'miso-stop-running-'));
+  const dir = await mkdtemp(join(tmpdir(), 'miso-stop-running-data-'));
+  await mkdir(join(root, 'out', 'llama', 'models'), { recursive: true });
+  await writeFile(join(root, 'out', 'llama', 'llama-server'), 'sentinel-llama-server');
+  await writeFile(join(root, 'out', 'llama', 'models', 'allenai_molmoweb2_4B-Q4_K_M.gguf'), 'sentinel-molmo');
+  const children = [];
+  const companion = await createCompanion({
+    userData: dir,
+    root,
+    fetchImpl: async () => { throw new Error('offline'); },
+    which: async () => '',
+    spawnImpl: () => {
+      const child = new EventEmitter();
+      child.kills = 0;
+      child.unref = () => {};
+      child.kill = () => {
+        child.kills += 1;
+        child.killed = true;
+      };
+      children.push(child);
+      return child;
+    },
+  });
+  try {
+    await companion.converse('what is the weather');
+    assert.equal(children.length, 1);
+    companion.stopServers();
+    companion.stopServers();
+    assert.equal(children[0].kills, 1);
+  } finally {
+    companion.stopServers();
+  }
+});
+
 test('preset changes and missing voices keep the matching local destination', async () => {
   const miso = await loadProfile('miso');
   const haru = resolvePreset(miso, 'haru-molmo2b');
