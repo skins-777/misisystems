@@ -20,3 +20,4 @@ Short examples for Mochi. Link each lesson to the PR and a check that would catc
 - Delay a Git summary, then interrupt or sleep before it resolves. The late reply must stay silent and must not cancel newer speech.
 - Press Escape while a reply is playing. Both the session idle timer and the Windows recognizer must return to the normal listening window, while speech onset still keeps the 32 second deadline.
 - [Follow-up review on #61](https://github.com/skins-777/misisystems/pull/61) — Exercise the Escape callback the app actually registers. A missing `fallback()` or native release in production must fail the test.
+- Test shutdown while startup is still pending, as well as after the process starts. A late offline health check must not launch llama-server after quit.

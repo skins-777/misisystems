@@ -72,12 +72,17 @@ export async function createCompanion({
         const binary = await findLlamaServer(root);
         const modelPath = preset.brain.gguf ? join(root, 'out', 'llama', 'models', preset.brain.gguf) : '';
         if (mine !== generation || !binary || !modelPath) return null;
-        return rememberLlamaChild(spawnLlamaServer({
+        const child = spawnLlamaServer({
           binary,
           modelPath,
           ngl: preset.brain.ngl,
           ...(spawnImpl ? { spawnImpl } : {}),
-        }));
+        });
+        if (mine !== generation) {
+          child?.kill?.();
+          return null;
+        }
+        return rememberLlamaChild(child);
       },
     });
     voice = createLocalVoice({
@@ -206,6 +211,7 @@ export async function createCompanion({
     cancelSpeech: () => voice.cancel(),
     wakeName: () => state.profile.wakeName,
     stopServers: () => {
+      generation += 1;
       voice?.cancel();
       llamaChild?.kill?.();
       llamaChild = null;
