@@ -1,14 +1,34 @@
 import { speechEnd } from './endpoint.mjs';
-let current, standby=false;
+let current, standby=false, spoken;
+let idleName='Mochi', wakeWord='Hey Mochi';
 const label=document.querySelector('button span');
+function stopSpoken(){
+  if(!spoken) return;
+  spoken.pause();
+  spoken.src='';
+  spoken=null;
+}
+function playSpoken(job){
+  stopSpoken();
+  if(!job?.bytes) return;
+  const bytes=job.bytes instanceof Uint8Array ? job.bytes : new Uint8Array(job.bytes);
+  const url=URL.createObjectURL(new Blob([bytes],{type:job.mime||'audio/wav'}));
+  const audio=spoken=new Audio(url);
+  audio.onended=audio.onerror=()=>{
+    URL.revokeObjectURL(url);
+    if(spoken===audio) spoken=null;
+    window.miso.speakDone?.(job.play);
+  };
+  audio.play().catch(()=>{});
+}
 function status(text) {
   label.textContent=text;
   label.title=text;
-  label.classList.toggle('active',text!=='Mochi');
-  if(text==='Mochi') {
+  label.classList.toggle('active',text!==idleName);
+  if(text===idleName) {
     const dots=document.createElement('b');
     dots.textContent=standby?'◉':'•••';
-    label.title=standby?'Listening locally for “Hey Mochi”':'';
+    label.title=standby?'Listening locally for “'+wakeWord+'”':'';
     label.append(dots);
   }
 }
@@ -63,6 +83,8 @@ export function voice(mochi) {
     }
     if(command==='greet'){mochi.hop();return;}
     if(command==='paused'){status('Mic paused');return;}
+    if(command==='speak'){ playSpoken(id); return; }
+    if(command==='speak-stop'){ stopSpoken(); return; }
     if(command==='feedback'){status(id); mochi.hop('point'); return;}
     if(command==='land'){ mochi.hop('land'); return; }
     if(Object.hasOwn(responses,command)){
@@ -70,12 +92,18 @@ export function voice(mochi) {
       mochi.hop(command);
       return;
     }
-    if(command==='standby'||command==='offline'){
-      standby=command==='standby';
-      if(!current && label.textContent.startsWith('Mochi')) status('Mochi');
+    if(command==='profile'){
+      idleName=id?.displayName || idleName;
+      wakeWord=id?.wakeWord || wakeWord;
+      if(!current) status(idleName);
       return;
     }
-    if(command==='idle') { stop(); mochi.listen(0); status('Mochi'); return; }
+    if(command==='standby'||command==='offline'){
+      standby=command==='standby';
+      if(!current && label.textContent.startsWith(idleName)) status(idleName);
+      return;
+    }
+    if(command==='idle') { stop(); stopSpoken(); mochi.listen(0); status(idleName); return; }
     if(command==='wake') { status('Listening'); mochi.hop(); return; }
     if(command==='level') { mochi.listen(id); return; }
     if(command==='spin') { status('Spin!'); mochi.spin(); return; }

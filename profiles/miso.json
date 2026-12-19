@@ -1,0 +1,49 @@
+{
+  "id": "miso",
+  "displayName": "Miso",
+  "wakeWord": "Hey Miso",
+  "wakeName": "miso",
+  "dataDir": "miso",
+  "defaultPreset": "pocket-molmo4b",
+  "systemPrompt": "You are Miso, a friendly everyday companion on this Windows PC. Answer in short spoken sentences. Stay local, practical, and warm. Do not claim you clicked, typed, or changed files unless the desktop helper already did that. If you do not know, say so plainly.",
+  "voices": ["pocket", "kokoro", "qwen3", "haru", "text"],
+  "presets": {
+    "pocket-molmo4b": {
+      "label": "Pocket TTS (CPU) + MolmoWeb2-4B (GPU)",
+      "brain": {
+        "endpoint": "http://127.0.0.1:8080",
+        "model": "MolmoWeb2-4B",
+        "fallbackModel": "Qwen3-VL-4B",
+        "fallbackNote": "Qwen3-VL-4B is a drop-in llama-server fallback if MolmoWeb2-4B is unavailable.",
+        "device": "gpu",
+        "ngl": 99,
+        "gguf": "allenai_molmoweb2_4B-Q4_K_M.gguf",
+        "hf": "bartowski/allenai_molmoweb2_4B-GGUF:Q4_K_M",
+        "autoStart": true
+      },
+      "voice": {
+        "backend": "pocket",
+        "endpoint": "http://127.0.0.1:8000",
+        "device": "cpu"
+      }
+    },
+    "haru-molmo2b": {
+      "label": "Haru-4B (GPU) + MolmoWeb2-2B (CPU)",
+      "brain": {
+        "endpoint": "http://127.0.0.1:8080",
+        "model": "MolmoWeb2-2B",
+        "device": "cpu",
+        "ngl": 0,
+        "gguf": "molmoweb2_2B-Q4_K_M.gguf",
+        "hf": "bartowski/molmoweb2_2B-GGUF:Q4_K_M",
+        "autoStart": true
+      },
+      "voice": {
+        "backend": "haru",
+        "endpoint": "http://127.0.0.1:8090",
+        "device": "gpu",
+        "model": "haru-4b"
+      }
+    }
+  }
+}

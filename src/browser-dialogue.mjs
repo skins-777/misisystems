@@ -37,35 +37,38 @@ export function correctedMediaRequest(text,request){
 }
 
 export function browserDialogue({controls,say,teach,execute,pause=wait}){
-  let observation,pending;
+  let observation,pending,origin;
+  const tell=text=>say(text,origin);
   function reset(){
     observation?.abort();
     observation=null;
     pending=null;
   }
   async function observe(hwnd,phrase){
+    const jobOrigin=origin;
+    const tellJob=text=>say(text,jobOrigin);
     const task=observation=new AbortController();
     const {signal}=task;
     const timer=setTimeout(()=>task.abort(),10000);
     try{
       const start=await controls.tabs(hwnd,signal);
       if(signal.aborted) return;
-      if(!start) return say('Bring Chrome forward');
-      say('Watching tabs · Open one');
+      if(!start) return tellJob('Bring Chrome forward');
+      tellJob('Watching tabs · Open one');
       for(let i=0;i<16;i++){
         await pause(550,undefined,{signal});
         if(signal.aborted) return;
         const now=await controls.tabs(hwnd,signal);
         if(signal.aborted) return;
-        if(!now || now.count<start.count || now.count>start.count+1) return say('Lesson cancelled');
+        if(!now || now.count<start.count || now.count>start.count+1) return tellJob('Lesson cancelled');
         if(now.count===start.count+1 && now.index>=0){
           pending={hwnd,phrase};
-          return say('Learn new tab? Yes or no');
+          return tellJob('Learn new tab? Yes or no');
         }
       }
-      say('No new tab seen');
+      tellJob('No new tab seen');
     }catch{
-      if(observation===task) say('Lesson ended');
+      if(observation===task) tellJob('Lesson ended');
     }finally{
       clearTimeout(timer);
       if(observation===task) observation=null;
@@ -73,32 +76,33 @@ export function browserDialogue({controls,say,teach,execute,pause=wait}){
   }
   function offerTime(hwnd){
     pending={hwnd,time:true};
-    say('What time? Say minutes and seconds');
+    tell('What time? Say minutes and seconds');
   }
   function offerSeek(hwnd,request){
     if(request?.kind!=='seek' || !Number.isInteger(request.seconds) || Math.abs(request.seconds)>86400) return false;
     const t=Math.abs(request.seconds);
     const time=(request.relative?(request.seconds<0?'−':'+'):'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
     pending={hwnd,request};
-    say('Seek '+time+'? Yes or no');
+    tell('Seek '+time+'? Yes or no');
     return true;
   }
   function offerSite(hwnd,request){
     if(!siteName(request)) return false;
     pending={hwnd,request};
-    say('Open '+siteName(request)+(request.newTab?' tab':'')+'? Yes or no');
+    tell('Open '+siteName(request)+(request.newTab?' tab':'')+'? Yes or no');
     return true;
   }
-  function respond(text,hwnd,{alternative=false,uncertain=false,previous=''}={}){
+  function respond(text,hwnd,{alternative=false,uncertain=false,previous='',origin:nextOrigin}={}){
+    origin=nextOrigin;
     const last=pending;
     const watching=!!observation;
     reset();
     if((last||watching) && /^(no|cancel|stop|forget it|never mind)$/.test(text)){
-      say('Cancelled');
+      tell('Cancelled');
       return true;
     }
     if(last && /^(yes|yeah|yes please|yes and learn that|go ahead|confirm)$/.test(text)){
-      if(uncertain || hwnd!==last.hwnd || last.time) say('Please ask again');
+      if(uncertain || hwnd!==last.hwnd || last.time) tell('Please ask again');
       else if(last.phrase) teach(last.phrase,'tab');
       else execute(last.request,hwnd);
       return true;
@@ -122,23 +126,24 @@ export function browserDialogue({controls,say,teach,execute,pause=wait}){
     const lesson=/^(?:watch me|learn this)(?: when i say (.+))?$/.exec(text);
     if(lesson && !uncertain){
       const phrase=lesson[1]||previous;
-      if(!canTeach(phrase) || !controls.tabs) say('Say “watch me when I say…”');
+      if(!canTeach(phrase) || !controls.tabs) tell('Say “watch me when I say…”');
       else void observe(hwnd,phrase);
       return true;
     }
     const request=browserRequest(text);
     if((alternative||uncertain) && siteName(request)) return offerSite(hwnd,request);
     if(alternative && !['newtab','switchtab'].includes(request?.kind)){
-      say('Did you mean a tab?');
+      tell('Did you mean a tab?');
       return true;
     }
     if(request && (alternative || uncertain) && request.kind!=='named'){
       if(request.kind==='seek') return offerSeek(hwnd,request);
       pending={hwnd,request};
-      say((request.kind==='newtab'?'New tab':'Tab '+request.tab)+'? Yes or no');
+      tell((request.kind==='newtab'?'New tab':'Tab '+request.tab)+'? Yes or no');
       return true;
     }
     return false;
   }
-  return {respond,reset,offerTime,offerSite,offerSeek};
+  function bind(nextOrigin){ origin=nextOrigin; }
+  return {respond,reset,offerTime,offerSite,offerSeek,bind};
 }

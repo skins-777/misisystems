@@ -1,10 +1,39 @@
 # Miso Systems · v0.1 preview
 
-Mochi can answer a spoken question about your screen or walk through a Git change with a second pointer. The Git walkthrough runs offline. Screen questions use your OpenAI API key directly.
+Miso is the default everyday companion. Mochi remains available as a code-tutor profile on the same Windows wrapper. Both can click, type, and walk through a Git change locally. Open-ended questions go to a local `llama-server` on `127.0.0.1`. Screen questions can still use your OpenAI API key directly.
+
+## Local Miso and Mochi profiles
+
+Click the label under the companion, or open **Ask Mochi settings**, and pick a profile.
+
+- **Miso** is the default everyday companion. Wake him with **“Hey Miso”**. The default preset is **Pocket TTS on the CPU** plus **MolmoWeb2-4B on the GPU** through local `llama-server`. `Qwen3-VL-4B` is a drop-in fallback if you point `llama-server` at that GGUF instead. Conversation memory stays in the current session unless that profile opts in. Miso’s opt-in does not turn on Mochi’s memory. Saved history is deleted only when you choose **Clear saved conversation**.
+- **Mochi** is the code-tutor and explainer profile. Wake him with **“Hey Mochi”**. The default preset is ready for **Qwen3-8B** or another coding model on the same local `llama-server`. Its optional saved memory lives in a separate `mochi` folder.
+- An optional Miso preset, **Haru-4B (GPU) + MolmoWeb2-2B (CPU)**, is in `profiles/miso.json` so you can benchmark the other split on an 8 GB RTX 2070. Change the preset or spoken voice in settings. Switching voices also switches the local endpoint: Pocket TTS on port 8000, Qwen3-TTS on port 8100, Haru-4B on port 8090, Kokoro by local CLI, or text only.
+
+Local conversation stays on this PC. After setup, the app talks only to `127.0.0.1` or `localhost` for the brain and voice. If `llama-server` is healthy but still serving the previous model, Miso asks you to restart that server unless this app started the process itself. If the brain or voice engine is not running, Miso shows a plain-English message or keeps the reply on screen.
+
+These are separate from local conversation:
+
+- The PowerShell install scripts may download llama.cpp, optional GGUF weights, or Pocket TTS when you run them. `pnpm test` never downloads model weights.
+- **Answer screen questions · OpenAI** is the existing optional hosted mode. It still uses your API key and is not part of the local Miso/Mochi conversation path.
+
+On Windows, after the usual `pnpm install`:
+
+```powershell
+./scripts/install-llama.ps1
+./scripts/install-llama.ps1 -DownloadModel -Preset pocket-molmo4b
+./scripts/install-pocket-tts.ps1
+./scripts/start-local-companion.ps1
+pnpm start
+```
+
+`install-llama.ps1` fetches the pinned CUDA llama.cpp build. Add `-Cpu` for the CPU build. `-DownloadModel` is optional and is the only step that fetches GGUF weights. Then say **“Hey Miso”**, wait for **Listening**, and ask something like “What should I cook tonight?”. Instant commands such as “open chrome” or “scroll down” still use the existing local rules. Press **Esc** or start talking again to stop spoken playback. Live Windows wake, profile switching, interruption, and offline fallback still need a desktop session with a microphone; those checks are not run in CI.
+
+To try the alternate 8 GB split, choose **Haru-4B (GPU) + MolmoWeb2-2B (CPU)** in settings, start `llama-server` with `./scripts/start-llama.ps1 -Preset haru-molmo2b`, and run Haru through a local `speech.cpp` install.
 
 ## Ask about an app
 
-Click the label under Mochi to open settings directly, or click his body and choose **Ask Mochi settings**. Pick a mode under **“Hey Mochi”**. Listening pauses while settings are open. Click **Done** to resume. A cyan circle beside Mochi’s name means the selected engine is listening locally on the default microphone. In natural mode, “Mochi” alone also wakes him.
+Click the label under the companion to open settings directly, or click the body and choose **Ask Mochi settings**. Pick a profile, then a mode under the profile wake word (**“Hey Miso”** or **“Hey Mochi”**). Listening pauses while settings are open. Click **Done** to resume. A cyan circle beside the name means the selected engine is listening locally on the default microphone. In natural mode, the profile name alone also wakes the companion.
 
 - **Natural commands · Desktop control** combines Vosk and MiniLM with Windows controls. The previous Natural and YouTube selections both use this mode. Say **“Mochi”**, pause for **Listening**, then make one request at a time. The idle timeout is 15 seconds after a recognized phrase. Speaking extends the turn up to 30 seconds (220 recognized characters). Speech processing stays local. The language model suggests targets and reactions. Explicit commands can click and type in real apps. Background speech can trigger them. Use **React only** for gestures without desktop control or **Off** to stop listening.
   - “Open Google Chrome”, “Open YouTube”, “Search for PewDiePie”, “Click on the first video”. Chrome opens maximized on the foreground display using its normal profile. For two minutes after a YouTube request, “search for” targets YouTube. Otherwise it uses Google. Searches and navigation can appear in browser history. Mochi counts unique regular watch links in Chrome’s accessibility tree on YouTube, skipping Shorts and playlists. It waits briefly if the list is loading. If Windows keeps focus with the requesting app, Mochi can resolve a video in the YouTube window it just opened. Say “Mochi, play the first video” to wake and select in one phrase. Page layout can affect ordering.
@@ -102,7 +131,7 @@ On a fresh checkout, run `./scripts/install-vosk.ps1` in PowerShell 7 before sel
 - `pnpm run smoke` opens the real overlay. Keep its test windows in front until the run ends. It checks the three sample positions, an OS hit test through the card, shortcut registration and dismissal, and 20 controlled changed files in a separate editor-like window. The shortcut handler is invoked with a test coordinate so your mouse stays put. A hit must land within four logical pixels of the expected row center. The minimum is 18 of 20.
 - The smoke run writes a preview of the two sample app surfaces to `out/preview.png`. The test windows use synthetic files in disposable temporary repositories. The result only measures these controlled windows. VS Code and Cursor still need a separate hands-on pass.
 
-Ollama, agent logs, explain-back, quiz and sounds remain future work.
+Ollama, agent logs, explain-back, quiz and extra sounds remain future work. Local `llama-server` conversation and pluggable speech are described above.
 
 ### Clarifying a video choice
 
