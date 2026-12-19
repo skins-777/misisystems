@@ -25,6 +25,7 @@ import { createCompanion } from './companion.mjs';
 import { openQuestionWanted } from './conversation.mjs';
 import { createAskSession } from './ask-session.mjs';
 import { createTurnFeedback } from './turn-feedback.mjs';
+import { createSpeakCancel, registerSpeakEscape } from './speak-cancel.mjs';
 import {
   codeExplainRequest, codeExplainContinueRequest, codeExplainPreviousRequest, codeExplainRestartRequest,
   codeChangeSummaryRequest, codeDiffViewerRequest, codeExplainRepeatRequest, declinedOpenQuestion, idleDismissReply,
@@ -51,20 +52,17 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
     speakMs:32000,
     playMs:45000,
     onIdle:()=>sleep(true),
-    onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=globalShortcut.register('Escape',cancelSpeech); },
+    onSpeakStart:()=>{ if(!escapeSpeak) escapeSpeak=registerSpeakEscape(globalShortcut,speakCancel.cancelSpeech); },
     onSpeakEnd:()=>{ if(escapeSpeak){ globalShortcut.unregister('Escape'); escapeSpeak=false; } },
   });
-  function stopSpeech(){
-    speakTurn++;
-    companion.cancelSpeech();
-    turns.playback(false);
-    if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'});
-  }
-  function cancelSpeech(){
-    stopSpeech();
-    turns.fallback();
-    stopWake?.release?.();
-  }
+  const speakCancel=createSpeakCancel({
+    turns,
+    bumpTurn:()=>{ speakTurn++; },
+    cancelSynthesis:()=>companion.cancelSpeech(),
+    stopPlayback:()=>{ if(!dock.isDestroyed()) dock.webContents.send('voice',{command:'speak-stop'}); },
+    releaseNative:()=>stopWake?.release?.(),
+  });
+  function stopSpeech(){ speakCancel.stopSpeech(); }
   async function speakAloud(text){
     if(!text || test) return;
     const turn=++speakTurn;
@@ -729,7 +727,7 @@ export async function setupAsk({dock,createWindow,pointAt,hide,blocked,explainCh
 
   ipcMain.on('speak-done',(e,play)=>{
     if(e.sender!==dock.webContents) return;
-    if(turns.playbackDone(play)) stopWake?.release?.();
+    speakCancel.playbackDone(play);
   });
   ipcMain.on('endpoint',(e,id,action)=>{
     if(e.sender!==dock.webContents || !active?.auto || !active.recording || active.id!==id) return;

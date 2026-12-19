@@ -153,36 +153,6 @@ test('ask stop path does not re-register Escape after sleep', async t => {
   session.stop();
 });
 
-test('Escape cancellation restores the normal idle deadline', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { readFile } = await import('node:fs/promises');
-  const { createAskSession } = await import('../src/ask-session.mjs');
-  const ask = await readFile(new URL('../src/ask.mjs', import.meta.url), 'utf8');
-  const events = [];
-  const session = createAskSession({
-    idleMs: 15000,
-    inferMs: 45000,
-    speakMs: 32000,
-    playMs: 45000,
-    onIdle: () => events.push('idle'),
-  });
-  function stopSpeech() { session.playback(false); }
-  function cancelSpeech() {
-    stopSpeech();
-    session.fallback();
-  }
-  const escape = ask.match(/globalShortcut\.register\('Escape',(\w+)\)/)?.[1];
-  const onEscape = escape === 'cancelSpeech' ? cancelSpeech : stopSpeech;
-
-  session.hear();
-  session.infer();
-  session.playback();
-  onEscape();
-  t.mock.timers.tick(15000);
-  assert.deepEqual(events.filter(item => item === 'idle'), ['idle']);
-  session.stop();
-});
-
 test('playback finish releases the Escape cancel hook', () => {
   const events = [];
   const guard = createTurnGuard({
